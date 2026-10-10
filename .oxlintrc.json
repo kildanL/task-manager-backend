@@ -2,7 +2,18 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "rules": {
     "typescript/no-explicit-any": "off",
-    "typescript/no-floating-promises": "error"
+    "typescript/no-floating-promises": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unused-vars": "error",
+    "typescript/only-throw-errors": "error",
+    "no-debugger": "error",
+    "no-console": "error",
+    "no-constant-condition": "error",
+    "eqeqeq": "error",
+    "no-duplicate-imports": "error",
+    "no-unreachable": "error",
+    "no-useless-catch": "error",
   },
   "env": {
     "node": true
