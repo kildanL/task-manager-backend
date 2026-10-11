@@ -1,0 +1,72 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+    id           String     @id @default(uuid())
+    name         String
+    email        String     @unique
+    passwordHash String
+    categories   Category[]
+    tasks        Task[]
+    sessions     Session[]
+    createdAt    DateTime   @default(now())
+    updatedAt    DateTime   @updatedAt
+}
+
+model Session {
+    id               String    @id @default(uuid())
+    userId           String
+    refreshTokenHash String
+    expiresAt        DateTime
+    revokeAt         DateTime?
+    user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    createdAt        DateTime  @default(now())
+
+    @@index([userId])
+}
+
+model Category {
+    id        String   @id @default(uuid())
+    color     String   @default("#8B5CF6")
+    order     Int      @default(0)
+    userId    String
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    tasks     Task[]
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([userId, order])
+}
+
+enum TaskStatus {
+    TODO
+    IN_PROGRESS
+    DONE
+}
+
+enum TaskPriority {
+    LOW
+    MEDIUM
+    HIGH
+}
+
+model Task {
+    id          String       @id @default(uuid())
+    title       String
+    description String?
+    status      TaskStatus   @default(TODO)
+    priority    TaskPriority @default(MEDIUM)
+    dueDate     DateTime?
+    userId      String
+    user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    categoryId  String?
+    category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+    createdAt   DateTime     @default(now())
+    updatedAt   DateTime     @updatedAt
+    deletedAt   DateTime?
+
+    @@index([userId, deletedAt])
+    @@index([userId, dueDate])
+    @@index([categoryId])
+}
