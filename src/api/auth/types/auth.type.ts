@@ -4,3 +4,12 @@ export interface AuthenticatedRequest extends Request {
         email: string;
     };
 }
+
+export interface RefreshTokenPayload {
+    sub: string;
+    sid: string;
+    type: 'refresh';
+    exp: number;
+    iat: number;
+    jti: string;
+}

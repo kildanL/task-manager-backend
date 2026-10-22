@@ -6,6 +6,7 @@ import * as argon2 from 'argon2';
 import { LoginDto } from './dto/login.dto';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
+import { RefreshTokenPayload } from './types/auth.type';
 
 @Injectable()
 export class AuthService {
@@ -239,5 +240,59 @@ export class AuthService {
             refreshToken: newRefreshToken,
             refreshTokenExpiresAt: session.expiresAt,
         };
+    }
+
+    async logout(refreshToken: string): Promise<void> {
+        let payload: RefreshTokenPayload;
+
+        try {
+            payload = await this.jwtService.verifyAsync<RefreshTokenPayload>(refreshToken, {
+                secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+                algorithms: ['HS256'],
+            });
+        } catch {
+            return;
+        }
+
+        if (
+            payload.type !== 'refresh' ||
+            typeof payload.sub !== 'string' ||
+            typeof payload.sid !== 'string'
+        ) {
+            return;
+        }
+
+        const session = await this.prisma.session.findUnique({
+            where: {
+                id: payload.sid,
+            },
+            select: {
+                userId: true,
+                refreshTokenHash: true,
+                revokeAt: true,
+            },
+        });
+
+        if (!session || session.userId !== payload.sub || session.revokeAt !== null) {
+            return;
+        }
+
+        const tokenMatches = await argon2.verify(session.refreshTokenHash, refreshToken);
+
+        if (!tokenMatches) {
+            return;
+        }
+
+        await this.prisma.session.updateMany({
+            where: {
+                id: payload.sid,
+                userId: payload.sub,
+                refreshTokenHash: session.refreshTokenHash,
+                revokeAt: null,
+            },
+            data: {
+                revokeAt: new Date(),
+            },
+        });
     }
 }

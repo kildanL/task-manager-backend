@@ -79,6 +79,26 @@ export class AuthController {
         };
     }
 
+    @Post('logout')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    async logout(
+        @Req() request: Request,
+        @Res({ passthrough: true }) response: Response,
+    ): Promise<void> {
+        const refreshToken: unknown = request.cookies?.refreshToken;
+
+        if (typeof refreshToken === 'string' && refreshToken.length > 0) {
+            await this.authService.logout(refreshToken);
+        }
+
+        response.clearCookie('refreshToken', {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            path: '/auth',
+        });
+    }
+
     @Get('me')
     @UseGuards(JwtAuthGuard)
     getMe(@Req() request: AuthenticatedRequest) {
