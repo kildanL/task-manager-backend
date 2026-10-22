@@ -74,6 +74,8 @@ export class AuthService {
             email: user.email,
         });
 
+        const session = await this.createSession(user.id);
+
         return {
             user: {
                 id: user.id,
@@ -81,13 +83,15 @@ export class AuthService {
                 email: user.email,
             },
             accessToken,
+            refreshToken: session.refreshToken,
+            refreshTokenExpiresAt: session.expiresAt,
         };
     }
 
     private async createSession(userId: string) {
         const sessionId = randomUUID();
         // const lifetimeSeconds = 7 * 24 * 60 * 60;
-        const lifetimeSeconds = 30;
+        const lifetimeSeconds = 60;
         const issuedAt = Math.floor(Date.now() / 1000);
         const expiresAtSeconds = issuedAt + lifetimeSeconds;
 
