@@ -90,8 +90,8 @@ export class AuthService {
 
     private async createSession(userId: string) {
         const sessionId = randomUUID();
-        // const lifetimeSeconds = 7 * 24 * 60 * 60;
-        const lifetimeSeconds = 60;
+        // TODO: поменять срок жизни refresh token на 7 * 24 * 60 * 60
+        const lifetimeSeconds = 60 * 60;
         const issuedAt = Math.floor(Date.now() / 1000);
         const expiresAtSeconds = issuedAt + lifetimeSeconds;
 
@@ -128,6 +128,116 @@ export class AuthService {
         return {
             refreshToken,
             expiresAt,
+        };
+    }
+
+    async refresh(refreshToken: string) {
+        const secret = this.config.getOrThrow<string>('JWT_REFRESH_SECRET');
+
+        let _payload: Record<string, unknown>;
+
+        try {
+            _payload = await this.jwtService.verifyAsync(refreshToken, {
+                secret,
+                algorithms: ['HS256'],
+            });
+        } catch {
+            throw new UnauthorizedException('Invalid refresh token');
+        }
+
+        if (
+            _payload.type !== 'refresh' ||
+            typeof _payload.sub !== 'string' ||
+            typeof _payload.sid !== 'string' ||
+            typeof _payload.exp !== 'number'
+        ) {
+            throw new UnauthorizedException('Invalid refresh token');
+        }
+
+        const session = await this.prisma.session.findUnique({
+            where: {
+                id: _payload.sid,
+            },
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        email: true,
+                    },
+                },
+            },
+        });
+
+        if (
+            !session ||
+            session.userId !== _payload.sub ||
+            session.revokeAt !== null ||
+            session.expiresAt.getTime() <= Date.now()
+        ) {
+            throw new UnauthorizedException('Session is no longer active');
+        }
+
+        const matches = await argon2.verify(session.refreshTokenHash, refreshToken);
+
+        if (!matches) {
+            throw new UnauthorizedException('Invalid refresh token');
+        }
+
+        const issuedAt = Math.floor(Date.now() / 1000);
+        const expiresAtSecond = Math.floor(session.expiresAt.getTime() / 1000);
+
+        const remainingSeconds = expiresAtSecond - issuedAt;
+
+        if (remainingSeconds <= 0) {
+            throw new UnauthorizedException('Session has expired');
+        }
+
+        const newRefreshToken = await this.jwtService.signAsync(
+            {
+                sub: session.userId,
+                sid: session.id,
+                type: 'refresh',
+                iat: issuedAt,
+            },
+            {
+                secret,
+                algorithm: 'HS256',
+                expiresIn: remainingSeconds,
+                jwtid: randomUUID(),
+            },
+        );
+
+        const newRefreshTokenHash = await argon2.hash(newRefreshToken, {
+            type: argon2.argon2id,
+        });
+
+        const accessToken = await this.jwtService.signAsync({
+            userId: session.user.id,
+            email: session.user.email,
+        });
+
+        const updated = await this.prisma.session.updateMany({
+            where: {
+                id: session.id,
+                refreshTokenHash: session.refreshTokenHash,
+                revokeAt: null,
+                expiresAt: {
+                    gt: new Date(),
+                },
+            },
+            data: {
+                refreshTokenHash: newRefreshTokenHash,
+            },
+        });
+
+        if (updated.count !== 1) {
+            throw new UnauthorizedException('Refresh token is no longer valid');
+        }
+
+        return {
+            accessToken,
+            refreshToken: newRefreshToken,
+            refreshTokenExpiresAt: session.expiresAt,
         };
     }
 }
