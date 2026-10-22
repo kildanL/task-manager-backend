@@ -3,7 +3,7 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from '../../common/guard/jwt-auth.guard';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { type AuthenticatedRequest } from './types/authenticated-request.type';
+import { type AuthenticatedRequest } from './types/auth.type';
 
 @Controller('auth')
 export class AuthController {

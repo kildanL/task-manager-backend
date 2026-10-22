@@ -4,12 +4,15 @@ import { JwtService } from '@nestjs/jwt';
 import { RegisterDto } from './dto/register.dto';
 import * as argon2 from 'argon2';
 import { LoginDto } from './dto/login.dto';
+import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
 
 @Injectable()
 export class AuthService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly jwtService: JwtService,
+        private readonly config: ConfigService,
     ) {}
 
     async register(dto: RegisterDto) {
@@ -78,6 +81,49 @@ export class AuthService {
                 email: user.email,
             },
             accessToken,
+        };
+    }
+
+    private async createSession(userId: string) {
+        const sessionId = randomUUID();
+        // const lifetimeSeconds = 7 * 24 * 60 * 60;
+        const lifetimeSeconds = 30;
+        const issuedAt = Math.floor(Date.now() / 1000);
+        const expiresAtSeconds = issuedAt + lifetimeSeconds;
+
+        const refreshToken = await this.jwtService.signAsync(
+            {
+                sub: userId,
+                sid: sessionId,
+                type: 'refresh',
+                iat: issuedAt,
+            },
+            {
+                secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+                algorithm: 'HS256',
+                expiresIn: lifetimeSeconds,
+                jwtid: randomUUID(),
+            },
+        );
+
+        const refreshTokenHash = await argon2.hash(refreshToken, {
+            type: argon2.argon2id,
+        });
+
+        const expiresAt = new Date(expiresAtSeconds * 1000);
+
+        await this.prisma.session.create({
+            data: {
+                id: sessionId,
+                userId,
+                refreshTokenHash,
+                expiresAt,
+            },
+        });
+
+        return {
+            refreshToken,
+            expiresAt,
         };
     }
 }
