@@ -8,14 +8,14 @@ import { getJwtConfig } from './config/jwt.config';
 import { JwtStrategy } from './jwt/jwt.strategy';
 
 @Module({
-  imports: [
-    PassportModule,
-    JwtModule.registerAsync({
-      inject: [ConfigService],
-      useFactory: getJwtConfig
-    })
-  ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+    imports: [
+        PassportModule,
+        JwtModule.registerAsync({
+            inject: [ConfigService],
+            useFactory: getJwtConfig,
+        }),
+    ],
+    controllers: [AuthController],
+    providers: [AuthService, JwtStrategy],
 })
 export class AuthModule {}

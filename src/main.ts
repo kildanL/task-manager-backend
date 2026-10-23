@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
+import { setupSwagger } from './common/config/swagger.config';
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
@@ -14,6 +15,8 @@ async function bootstrap() {
             transform: true,
         }),
     );
+
+    setupSwagger(app);
 
     await app.listen(process.env.PORT ?? 3001);
 }
