@@ -91,8 +91,7 @@ export class AuthService {
 
     private async createSession(userId: string) {
         const sessionId = randomUUID();
-        // TODO: поменять срок жизни refresh token на 7 * 24 * 60 * 60
-        const lifetimeSeconds = 60 * 60;
+        const lifetimeSeconds = 7 * 24 * 60 * 60;
         const issuedAt = Math.floor(Date.now() / 1000);
         const expiresAtSeconds = issuedAt + lifetimeSeconds;
 
