@@ -5,7 +5,7 @@
         "typescript/no-floating-promises": "error",
         "typescript/consistent-type-imports": "off",
         "typescript/no-non-null-assertion": "warn",
-        "typescript/no-unused-vars": "error",
+        "no-unused-vars": "error",
         "typescript/only-throw-error": "error",
         "typescript/no-misused-promises": "error",
         "typescript/await-thenable": "error",
