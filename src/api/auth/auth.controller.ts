@@ -178,10 +178,19 @@ export class AuthController {
     @ApiNoContentResponse({
         description: 'Выход выполнен успешно',
     })
+    @ApiForbiddenResponse({
+        description: 'Недопустимый Origin',
+    })
     async logout(
         @Req() request: Request,
         @Res({ passthrough: true }) response: Response,
     ): Promise<void> {
+        const allowedOrigin = this.config.getOrThrow<string>('FRONTEND_ORIGIN');
+
+        if (request.get('origin') !== allowedOrigin) {
+            throw new ForbiddenException('Invalid request origin');
+        }
+
         const refreshToken: unknown = request.cookies?.refreshToken;
 
         if (typeof refreshToken === 'string' && refreshToken.length > 0) {
