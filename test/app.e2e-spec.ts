@@ -7,6 +7,7 @@ import { PrismaService } from '../src/common/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import * as argon2 from 'argon2';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 describe('Auth (e2e)', () => {
     let app: INestApplication<App> | undefined;
@@ -30,9 +31,16 @@ describe('Auth (e2e)', () => {
     beforeAll(async () => {
         const moduleFixture = await Test.createTestingModule({
             imports: [AppModule],
-        }).compile();
+        })
+            .overrideGuard(ThrottlerGuard)
+            .useValue({
+                canActivate: () => true,
+            })
+            .compile();
 
         app = moduleFixture.createNestApplication();
+
+        app.setGlobalPrefix('api');
 
         app.use(cookieParser());
 
@@ -70,7 +78,7 @@ describe('Auth (e2e)', () => {
         };
 
         const response = await request(app!.getHttpServer())
-            .post('/auth/register')
+            .post('/api/auth/register')
             .send(registration)
             .expect(201);
 
