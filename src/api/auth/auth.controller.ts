@@ -36,6 +36,7 @@ import {
     AuthResponseDto,
     AuthUserResponseDto,
 } from './dto/auth-response.dto';
+import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -46,6 +47,12 @@ export class AuthController {
     ) {}
 
     @Post('register')
+    @Throttle({
+        default: {
+            limit: 3,
+            ttl: 60_000,
+        },
+    })
     @ApiOperation({
         summary: 'Регистрация пользователя',
     })
@@ -64,6 +71,12 @@ export class AuthController {
     }
 
     @Post('login')
+    @Throttle({
+        default: {
+            limit: 3,
+            ttl: 60_000,
+        },
+    })
     @ApiOperation({
         summary: 'Вход в аккаунт',
         description: 'Возвращает access-токен и устанавливает refresh-токен в HttpOnly cookie',
@@ -91,7 +104,7 @@ export class AuthController {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            path: '/auth',
+            path: '/api/auth',
             expires: result.refreshTokenExpiresAt,
         });
 
@@ -146,7 +159,7 @@ export class AuthController {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            path: '/auth',
+            path: '/api/auth',
             expires: result.refreshTokenExpiresAt,
         });
 
@@ -179,7 +192,7 @@ export class AuthController {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            path: '/auth',
+            path: '/api/auth',
         });
     }
 
