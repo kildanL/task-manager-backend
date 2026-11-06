@@ -6,6 +6,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { CategoriesModule } from './api/categories/categories.module';
 
 @Module({
     imports: [
@@ -13,6 +14,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
         ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
         PrismaModule,
         AuthModule,
+        CategoriesModule,
     ],
     controllers: [AppController],
     providers: [
