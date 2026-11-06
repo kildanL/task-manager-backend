@@ -1,6 +1,8 @@
 import { PrismaService } from '@prisma';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import { Injectable } from '@nestjs/common';
 
+@Injectable()
 export class CategoriesService {
     constructor(private readonly prisma: PrismaService) {}
 
