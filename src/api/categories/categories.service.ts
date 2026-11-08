@@ -1,6 +1,7 @@
 import { PrismaService } from '@prisma';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { UpdateCategoryDto } from './dto/update-category';
 
 @Injectable()
 export class CategoriesService {
@@ -15,6 +16,26 @@ export class CategoriesService {
                 userId,
             },
         });
+    }
+
+    async update(userId: string, id: string, dto: UpdateCategoryDto) {
+        const result = await this.prisma.category.updateMany({
+            where: {
+                id,
+                userId,
+            },
+            data: {
+                name: dto.name,
+                color: dto.color,
+                order: dto.order,
+            },
+        });
+
+        if (result.count === 0) {
+            throw new NotFoundException('Category not found');
+        }
+
+        return this.findOne(userId, id);
     }
 
     async findAll(userId: string) {

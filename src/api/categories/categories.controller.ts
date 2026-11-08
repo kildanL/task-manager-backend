@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    Get,
+    Param,
+    ParseUUIDPipe,
+    Patch,
+    Post,
+    Req,
+    UseGuards,
+} from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { type AuthenticatedRequest } from '../auth/types/auth.type';
 import { CategoryResponseDto, CategoryListResponseDto } from './dto/response.dto';
@@ -15,6 +25,7 @@ import {
     ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@guard';
+import { UpdateCategoryDto } from './dto/update-category';
 
 @ApiTags('Categories')
 @ApiBearerAuth('access-token')
@@ -30,6 +41,28 @@ export class CategoriesController {
     @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
     create(@Req() request: AuthenticatedRequest, @Body() dto: CreateCategoryDto) {
         return this.categoriesService.create(request.user.userId, dto);
+    }
+
+    @Patch(':id')
+    @ApiOperation({ summary: 'Изменить свою категорию' })
+    @ApiParam({
+        name: 'id',
+        format: 'uuid',
+        description: 'Идентификатор категории',
+    })
+    @ApiOkResponse({
+        description: 'Категория обновлена',
+        type: CategoryResponseDto,
+    })
+    @ApiBadRequestResponse({ description: 'Некорректные данные или UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiNotFoundResponse({ description: 'Категория не найдена' })
+    update(
+        @Req() request: AuthenticatedRequest,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: UpdateCategoryDto,
+    ) {
+        return this.categoriesService.update(request.user.userId, id, dto);
     }
 
     @Get()
