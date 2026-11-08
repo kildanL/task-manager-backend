@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { type AuthenticatedRequest } from '../auth/types/auth.type';
+import { CategoryResponseDto, CategoryListResponseDto } from './dto/response.dto';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import {
     ApiBadRequestResponse,
@@ -33,7 +34,11 @@ export class CategoriesController {
 
     @Get()
     @ApiOperation({ summary: 'Получить свои категории' })
-    @ApiOkResponse({ description: 'Список категорий с taskCount' })
+    @ApiOkResponse({
+        description: 'Список категорий с taskCount',
+        type: CategoryListResponseDto,
+        isArray: true,
+    })
     @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
     findAll(@Req() request: AuthenticatedRequest) {
         return this.categoriesService.findAll(request.user.userId);
@@ -46,7 +51,10 @@ export class CategoriesController {
         format: 'uuid',
         description: 'Идентификатор категории',
     })
-    @ApiOkResponse({ description: 'Категория найдена' })
+    @ApiOkResponse({
+        description: 'Категория найдена',
+        type: CategoryResponseDto,
+    })
     @ApiBadRequestResponse({ description: 'Некорректный UUID' })
     @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
     @ApiNotFoundResponse({ description: 'Категория не найдена' })
