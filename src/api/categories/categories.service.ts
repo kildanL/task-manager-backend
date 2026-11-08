@@ -38,6 +38,19 @@ export class CategoriesService {
         return this.findOne(userId, id);
     }
 
+    async remove(userId: string, id: string) {
+        const result = await this.prisma.category.deleteMany({
+            where: {
+                id,
+                userId,
+            },
+        });
+
+        if (result.count === 0) {
+            throw new NotFoundException('Category not found');
+        }
+    }
+
     async findAll(userId: string) {
         const categories = await this.prisma.category.findMany({
             where: {
