@@ -1,10 +1,12 @@
-import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import {
     ApiBadRequestResponse,
     ApiBearerAuth,
     ApiCreatedResponse,
     ApiNotFoundResponse,
+    ApiOkResponse,
     ApiOperation,
+    ApiParam,
     ApiTags,
     ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -32,5 +34,23 @@ export class TasksController {
     @ApiNotFoundResponse({ description: 'Категория не найдена' })
     create(@Req() request: AuthenticatedRequest, @Body() dto: CreateTaskDto) {
         return this.tasksService.create(request.user.userId, dto);
+    }
+
+    @Get(':id')
+    @ApiOperation({ summary: 'Получить свою задачу по ID' })
+    @ApiParam({
+        name: 'id',
+        format: 'uuid',
+        description: 'Идентификатор задачи',
+    })
+    @ApiOkResponse({
+        description: 'Задача найдена',
+        type: TaskResponseDto,
+    })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена' })
+    findOne(@Req() request: AuthenticatedRequest, @Param('id', new ParseUUIDPipe()) id: string) {
+        return this.tasksService.findOne(request.user.userId, id);
     }
 }

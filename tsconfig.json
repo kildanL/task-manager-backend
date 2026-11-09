@@ -5,6 +5,7 @@
             "@decorators/*": ["./src/common/decorators/*"],
             "@guard": ["./src/common/guard/index.ts"],
             "@guard/*": ["./src/common/guard/*"],
+            "@utils/*": ["./src/common/utils/*"],
             "@prisma": ["./src/common/prisma/prisma.service.ts"]
         },
         "module": "nodenext",

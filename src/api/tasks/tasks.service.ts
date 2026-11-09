@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@prisma';
 import { CreateTaskDto } from './dto/create-task.dto';
+import { formatDateOnly } from '@utils/format-date-only';
 
 @Injectable()
 export class TasksService {
@@ -36,7 +37,23 @@ export class TasksService {
 
         return {
             ...task,
-            dueDate: task.dueDate?.toISOString().slice(0, 10) ?? null,
+            dueDate: formatDateOnly(task.dueDate),
         };
+    }
+
+    async findOne(userId: string, id: string) {
+        const task = await this.prisma.task.findFirst({
+            where: {
+                id,
+                userId,
+                deletedAt: null,
+            },
+        });
+
+        if (!task) {
+            throw new NotFoundException('Task not found');
+        }
+
+        return { ...task, dueDate: formatDateOnly(task.dueDate) };
     }
 }
