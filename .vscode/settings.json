@@ -1,8 +1,8 @@
 {
     "js/ts.validate.enabled": true,
-    "typescript.validate.enable": true,
-    "typescript.tsdk": "node_modules/typescript/lib",
-    "typescript.enablePromptUseWorkspaceTsdk": true,
+    "js/ts.tsdk.path": "node_modules/typescript/lib",
+    "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+    "js/ts.preferences.importModuleSpecifier": "non-relative",
     "editor.renderValidationDecorations": "on",
     "editor.formatOnSave": true,
 
@@ -21,6 +21,5 @@
     "[yaml]": {
         "editor.defaultFormatter": "esbenp.prettier-vscode",
         "editor.formatOnSave": true
-    },
-    "js/ts.tsdk.path": "node_modules/typescript/lib"
+    }
 }

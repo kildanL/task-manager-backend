@@ -111,4 +111,4 @@ jobs:
               run: npm run db:deploy
 
             - name: Run end-to-end tests
-              run: npm run test:e2e -- --runInBand
+              run: npm run test:e2e
