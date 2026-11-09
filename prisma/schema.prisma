@@ -63,7 +63,7 @@ model Task {
     description String?
     status      TaskStatus   @default(TODO)
     priority    TaskPriority @default(MEDIUM)
-    dueDate     DateTime?
+    dueDate     DateTime?    @db.Date
     userId      String
     user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
     categoryId  String?
