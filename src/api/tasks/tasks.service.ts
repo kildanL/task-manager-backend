@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@prisma';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
+import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
 
 @Injectable()
 export class TasksService {
@@ -54,6 +55,41 @@ export class TasksService {
             throw new NotFoundException('Task not found');
         }
 
-        return { ...task, dueDate: formatDateOnly(task.dueDate) };
+        return {
+            ...task,
+            dueDate: formatDateOnly(task.dueDate),
+        };
+    }
+
+    async findAll(userId: string, query: FindTasksQueryDto) {
+        const { page, limit } = query;
+
+        const where = {
+            userId,
+            deletedAt: null,
+        };
+
+        const [tasks, total] = await this.prisma.$transaction([
+            this.prisma.task.findMany({
+                where,
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.task.count({ where }),
+        ]);
+
+        return {
+            data: tasks.map((task) => ({
+                ...task,
+                dueDate: formatDateOnly(task.dueDate),
+            })),
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+            },
+        };
     }
 }
