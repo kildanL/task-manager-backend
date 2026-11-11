@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { TaskPriority, TaskStatus } from '@prisma-generated/enums';
 
 export class FindTasksQueryDto {
@@ -35,4 +35,18 @@ export class FindTasksQueryDto {
     @IsOptional()
     @IsUUID()
     categoryId?: string;
+
+    @ApiPropertyOptional({
+        enum: ['createdAt', 'dueDate'],
+        default: 'createdAt',
+    })
+    @IsIn(['createdAt', 'dueDate'])
+    sortBy: 'createdAt' | 'dueDate' = 'createdAt';
+
+    @ApiPropertyOptional({
+        enum: ['asc', 'desc'],
+        default: 'desc',
+    })
+    @IsIn(['asc', 'desc'])
+    order: 'asc' | 'desc' = 'desc';
 }

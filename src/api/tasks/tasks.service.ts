@@ -73,10 +73,23 @@ export class TasksService {
             categoryId: query.categoryId,
         };
 
+        const orderBy: Prisma.TaskOrderByWithRelationInput[] =
+            query.sortBy === 'dueDate'
+                ? [
+                      {
+                          dueDate: {
+                              sort: query.order,
+                              nulls: 'last',
+                          },
+                      },
+                      { id: query.order },
+                  ]
+                : [{ createdAt: query.order }, { id: query.order }];
+
         const [tasks, total] = await this.prisma.$transaction([
             this.prisma.task.findMany({
                 where,
-                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                orderBy,
                 skip: (page - 1) * limit,
                 take: limit,
             }),
