@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { TaskPriority, TaskStatus } from '@prisma-generated/enums';
 
 export class FindTasksQueryDto {
     @ApiPropertyOptional({ default: 1, minimum: 1 })
@@ -15,4 +16,23 @@ export class FindTasksQueryDto {
     @Min(1)
     @Max(100)
     limit: number = 10;
+
+    @ApiPropertyOptional({ enum: TaskStatus })
+    @IsOptional()
+    @IsEnum(TaskStatus)
+    status?: TaskStatus;
+
+    @ApiPropertyOptional({ enum: TaskPriority })
+    @IsOptional()
+    @IsEnum(TaskPriority)
+    priority?: TaskPriority;
+
+    @ApiPropertyOptional({
+        type: String,
+        format: 'uuid',
+        description: 'Фильтр по категории',
+    })
+    @IsOptional()
+    @IsUUID()
+    categoryId?: string;
 }

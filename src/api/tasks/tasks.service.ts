@@ -3,6 +3,7 @@ import { PrismaService } from '@prisma';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
+import type { Prisma } from '@prisma-generated/client';
 
 @Injectable()
 export class TasksService {
@@ -64,9 +65,12 @@ export class TasksService {
     async findAll(userId: string, query: FindTasksQueryDto) {
         const { page, limit } = query;
 
-        const where = {
+        const where: Prisma.TaskWhereInput = {
             userId,
             deletedAt: null,
+            status: query.status,
+            priority: query.priority,
+            categoryId: query.categoryId,
         };
 
         const [tasks, total] = await this.prisma.$transaction([
