@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { TaskPriority, TaskStatus } from '@prisma-generated/enums';
+import { TaskView } from '../enums/tast-view.enum';
 
 export class FindTasksQueryDto {
     @ApiPropertyOptional({ default: 1, minimum: 1 })
@@ -49,4 +50,21 @@ export class FindTasksQueryDto {
     })
     @IsIn(['asc', 'desc'])
     order: 'asc' | 'desc' = 'desc';
+
+    @ApiPropertyOptional({
+        enum: TaskView,
+        default: TaskView.ALL,
+        description: [
+            'Системный раздел. Во всех разделах показываются только задачи текущего пользователя.',
+            '',
+            '- `all` — все задачи вне корзины.',
+            '- `inbox` — задачи вне корзины без категории.',
+            '- `today` — невыполненные задачи вне корзины с дедлайном сегодня или раньше.',
+            '- `upcoming` — невыполненные задачи вне корзины с дедлайном после сегодня.',
+            '- `someday` — невыполненные задачи вне корзины без дедлайна.',
+            '- `trash` — только задачи в корзине.',
+        ].join('\n'),
+    })
+    @IsEnum(TaskView)
+    view: TaskView = TaskView.ALL;
 }
