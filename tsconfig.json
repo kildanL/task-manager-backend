@@ -1,6 +1,8 @@
 {
     "compilerOptions": {
         "paths": {
+            "@tasks": ["./src/api/tasks/index.ts"],
+            "@tasks/*": ["./src/api/tasks/*"],
             "@prisma-generated/*": ["./src/generated/prisma/*"],
             "@decorators": ["./src/common/decorators/index.ts"],
             "@decorators/*": ["./src/common/decorators/*"],

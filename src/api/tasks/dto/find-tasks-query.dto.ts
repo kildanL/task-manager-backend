@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { TaskPriority, TaskStatus } from '@prisma-generated/enums';
-import { TaskView } from '../enums/tast-view.enum';
+import { TaskView } from '../enums/task-view.enum';
 
 export class FindTasksQueryDto {
     @ApiPropertyOptional({ default: 1, minimum: 1 })

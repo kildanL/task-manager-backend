@@ -5,6 +5,8 @@
     "testRegex": ".e2e-spec.ts$",
     "setupFiles": ["<rootDir>/setup-e2e.ts"],
     "moduleNameMapper": {
+        "^@tasks$": "<rootDir>/../src/api/tasks/index.ts",
+        "^@tasks/(.*)$": "<rootDir>/../src/api/tasks/$1",
         "^@prisma-generated/(.*)$": "<rootDir>/../src/generated/prisma/$1",
         "^@decorators$": "<rootDir>/../src/common/decorators/index.ts",
         "^@guard$": "<rootDir>/../src/common/guard/index.ts",

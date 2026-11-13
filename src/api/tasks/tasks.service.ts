@@ -4,6 +4,7 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
 import type { Prisma } from '@prisma-generated/client';
+import { getTaskViewFilter } from '@utils/get-task-view-filter';
 
 @Injectable()
 export class TasksService {
@@ -67,10 +68,10 @@ export class TasksService {
 
         const where: Prisma.TaskWhereInput = {
             userId,
-            deletedAt: null,
-            status: query.status,
-            priority: query.priority,
-            categoryId: query.categoryId,
+            AND: [
+                getTaskViewFilter(query.view),
+                { status: query.status, priority: query.priority, categoryId: query.categoryId },
+            ],
         };
 
         const orderBy: Prisma.TaskOrderByWithRelationInput[] =
