@@ -133,6 +133,25 @@ export class TasksController {
         return this.tasksService.restore(request.user.userId, id);
     }
 
+    @Delete(':id/permanent')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Окончательно удалить свою задачу из корзины' })
+    @ApiParam({
+        name: 'id',
+        format: 'uuid',
+        description: 'Идентификатор задачи',
+    })
+    @ApiNoContentResponse({ description: 'Задача удалена навсегда' })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена в корзине' })
+    async removePermanently(
+        @Req() request: AuthenticatedRequest,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<void> {
+        await this.tasksService.removePermanently(request.user.userId, id);
+    }
+
     @Get()
     @ApiOperation({ summary: 'Получить свои задачи' })
     @ApiOkResponse({

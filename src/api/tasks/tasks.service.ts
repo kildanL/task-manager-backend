@@ -150,6 +150,20 @@ export class TasksService {
         }
     }
 
+    async removePermanently(userId: string, id: string): Promise<void> {
+        const { count } = await this.prisma.task.deleteMany({
+            where: {
+                id,
+                userId,
+                deletedAt: { not: null },
+            },
+        });
+
+        if (count === 0) {
+            throw new NotFoundException('Task not found in trash');
+        }
+    }
+
     async findAll(userId: string, query: FindTasksQueryDto) {
         const { page, limit } = query;
 
