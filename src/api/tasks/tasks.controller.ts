@@ -96,6 +96,14 @@ export class TasksController {
         await this.tasksService.remove(request.user.userId, id);
     }
 
+    @Get('stats')
+    @ApiOperation({ summary: 'Получить статистику по своим задачам' })
+    @ApiOkResponse({ type: TaskStatsResponseDto })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    getStats(@Req() request: AuthenticatedRequest) {
+        return this.tasksService.getStats(request.user.userId);
+    }
+
     @Get(':id')
     @ApiOperation({ summary: 'Получить свою задачу по ID' })
     @ApiParam({
@@ -162,13 +170,5 @@ export class TasksController {
     @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
     findAll(@Req() request: AuthenticatedRequest, @Query() query: FindTasksQueryDto) {
         return this.tasksService.findAll(request.user.userId, query);
-    }
-
-    @Get('stats')
-    @ApiOperation({ summary: 'Получить статистику по своим задачам' })
-    @ApiOkResponse({ type: TaskStatsResponseDto })
-    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
-    getStats(@Req() request: AuthenticatedRequest) {
-        return this.tasksService.getStats(request.user.userId);
     }
 }

@@ -12,6 +12,7 @@
         "^@guard$": "<rootDir>/../src/common/guard/index.ts",
         "^@guard/(.*)$": "<rootDir>/../src/common/guard/$1",
         "^@prisma$": "<rootDir>/../src/common/prisma/prisma.service.ts",
+        "^@utils/(.*)$": "<rootDir>/../src/common/utils/$1",
         "^(\\.{1,2}/.*)\\.js$": "$1"
     },
     "transform": {

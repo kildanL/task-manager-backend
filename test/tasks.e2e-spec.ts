@@ -179,4 +179,22 @@ describe('Tasks (e2e)', () => {
 
         expect(taskCount).toBe(0);
     });
+
+    it('counts only active tasks of the authenticated user by status', async () => {
+        const otherUser = await createUser();
+        await prisma.task.createMany({
+            data: [
+                { title: 'To do', userId, status: 'TODO' },
+                { title: 'In progress', userId, status: 'IN_PROGRESS' },
+                { title: 'Done', userId, status: 'DONE' },
+                { title: 'In trash', userId, status: 'TODO', deletedAt: new Date() },
+                { title: 'Another user task', userId: otherUser.id, status: 'DONE' },
+            ],
+        });
+
+        await request(app.getHttpServer())
+            .get('/api/tasks/stats')
+            .auth(accessToken, { type: 'bearer' })
+            .expect(200, { total: 3, todo: 1, inProgress: 1, done: 1 });
+    });
 });
