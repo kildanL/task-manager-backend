@@ -3,7 +3,7 @@ import { PrismaService } from '@prisma';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
-import { Prisma } from '@prisma-generated/client';
+import { Prisma, TaskStatus } from '@prisma-generated/client';
 import { UpdateTaskDto } from '@tasks/dto/update-task.dto';
 import { getTaskViewFilter } from '@utils/get-task-view-filter';
 
@@ -152,6 +152,27 @@ export class TasksService {
                 limit,
                 totalPages: Math.ceil(total / limit),
             },
+        };
+    }
+
+    async getStats(userId: string) {
+        const groups = await this.prisma.task.groupBy({
+            by: ['status'],
+            where: { userId, deletedAt: null },
+            _count: { _all: true },
+        });
+
+        const counts = new Map(groups.map((group) => [group.status, group._count._all] as const));
+
+        const todo = counts.get(TaskStatus.TODO) ?? 0;
+        const inProgress = counts.get(TaskStatus.IN_PROGRESS) ?? 0;
+        const done = counts.get(TaskStatus.DONE) ?? 0;
+
+        return {
+            total: todo + inProgress + done,
+            todo,
+            inProgress,
+            done,
         };
     }
 }

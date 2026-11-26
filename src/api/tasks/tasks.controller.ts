@@ -29,6 +29,7 @@ import { TaskResponseDto } from './dto/task-response.dto';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
 import { TasksListResponseDto } from './dto/find-tasks-response.dto';
 import { UpdateTaskDto } from '@tasks/dto/update-task.dto';
+import { TaskStatsResponseDto } from '@tasks/dto/task-stats-response.dto';
 
 @ApiTags('Tasks')
 @ApiBearerAuth('access-token')
@@ -100,5 +101,13 @@ export class TasksController {
     @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
     findAll(@Req() request: AuthenticatedRequest, @Query() query: FindTasksQueryDto) {
         return this.tasksService.findAll(request.user.userId, query);
+    }
+
+    @Get('stats')
+    @ApiOperation({ summary: 'Получить статистику по своим задачам' })
+    @ApiOkResponse({ type: TaskStatsResponseDto })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    getStats(@Req() request: AuthenticatedRequest) {
+        return this.tasksService.getStats(request.user.userId);
     }
 }
