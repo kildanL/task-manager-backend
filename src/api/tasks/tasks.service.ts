@@ -124,6 +124,32 @@ export class TasksService {
         }
     }
 
+    async restore(userId: string, id: string) {
+        try {
+            const task = await this.prisma.task.update({
+                where: {
+                    id,
+                    userId,
+                    deletedAt: { not: null },
+                },
+                data: {
+                    deletedAt: null,
+                },
+            });
+
+            return {
+                ...task,
+                dueDate: formatDateOnly(task.dueDate),
+            };
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                throw new NotFoundException('Task not found in trash');
+            }
+
+            throw error;
+        }
+    }
+
     async findAll(userId: string, query: FindTasksQueryDto) {
         const { page, limit } = query;
 

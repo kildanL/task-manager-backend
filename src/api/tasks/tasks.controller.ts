@@ -4,6 +4,7 @@ import {
     Delete,
     Get,
     HttpCode,
+    HttpStatus,
     Param,
     ParseUUIDPipe,
     Patch,
@@ -111,6 +112,25 @@ export class TasksController {
     @ApiNotFoundResponse({ description: 'Задача не найдена' })
     findOne(@Req() request: AuthenticatedRequest, @Param('id', new ParseUUIDPipe()) id: string) {
         return this.tasksService.findOne(request.user.userId, id);
+    }
+
+    @Post(':id/restore')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Восстановить свою задачу из корзины' })
+    @ApiParam({
+        name: 'id',
+        format: 'uuid',
+        description: 'Идентификатор задачи',
+    })
+    @ApiOkResponse({
+        description: 'Задача восстановлена',
+        type: TaskResponseDto,
+    })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена в корзине' })
+    restore(@Req() request: AuthenticatedRequest, @Param('id', new ParseUUIDPipe()) id: string) {
+        return this.tasksService.restore(request.user.userId, id);
     }
 
     @Get()
