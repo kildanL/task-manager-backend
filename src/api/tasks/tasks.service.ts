@@ -3,7 +3,8 @@ import { PrismaService } from '@prisma';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
-import type { Prisma } from '@prisma-generated/client';
+import { Prisma } from '@prisma-generated/client';
+import { UpdateTaskDto } from '@tasks/dto/update-task.dto';
 import { getTaskViewFilter } from '@utils/get-task-view-filter';
 
 @Injectable()
@@ -42,6 +43,49 @@ export class TasksService {
             ...task,
             dueDate: formatDateOnly(task.dueDate),
         };
+    }
+
+    async update(userId: string, id: string, dto: UpdateTaskDto) {
+        if (dto.categoryId !== undefined && dto.categoryId !== null) {
+            const category = await this.prisma.category.findFirst({
+                where: { id: dto.categoryId, userId },
+                select: { id: true },
+            });
+
+            if (!category) {
+                throw new NotFoundException('Category not found');
+            }
+        }
+
+        const { dueDate, ...fields } = dto;
+
+        try {
+            const task = await this.prisma.task.update({
+                where: {
+                    id,
+                    userId,
+                    deletedAt: null,
+                },
+                data: {
+                    ...fields,
+                    dueDate:
+                        typeof dueDate === 'string'
+                            ? new Date(`${dueDate}T00:00:00.000Z`)
+                            : dueDate,
+                },
+            });
+
+            return {
+                ...task,
+                dueDate: formatDateOnly(task.dueDate),
+            };
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                throw new NotFoundException('Task not found');
+            }
+
+            throw error;
+        }
     }
 
     async findOne(userId: string, id: string) {

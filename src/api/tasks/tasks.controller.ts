@@ -4,6 +4,7 @@ import {
     Get,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Query,
     Req,
@@ -27,6 +28,7 @@ import { TasksService } from './tasks.service';
 import { TaskResponseDto } from './dto/task-response.dto';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
 import { TasksListResponseDto } from './dto/find-tasks-response.dto';
+import { UpdateTaskDto } from '@tasks/dto/update-task.dto';
 
 @ApiTags('Tasks')
 @ApiBearerAuth('access-token')
@@ -46,6 +48,28 @@ export class TasksController {
     @ApiNotFoundResponse({ description: 'Категория не найдена' })
     create(@Req() request: AuthenticatedRequest, @Body() dto: CreateTaskDto) {
         return this.tasksService.create(request.user.userId, dto);
+    }
+
+    @Patch(':id')
+    @ApiOperation({ summary: 'Изменить свою задачу' })
+    @ApiParam({
+        name: 'id',
+        format: 'uuid',
+        description: 'Идентификатор задачи',
+    })
+    @ApiOkResponse({
+        description: 'Задача обновлена',
+        type: TaskResponseDto,
+    })
+    @ApiBadRequestResponse({ description: 'Некорректные данные или UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiNotFoundResponse({ description: 'Задача или категория не найдена' })
+    update(
+        @Req() request: AuthenticatedRequest,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: UpdateTaskDto,
+    ) {
+        return this.tasksService.update(request.user.userId, id, dto);
     }
 
     @Get(':id')
