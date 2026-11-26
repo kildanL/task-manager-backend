@@ -1,7 +1,9 @@
 import {
     Body,
     Controller,
+    Delete,
     Get,
+    HttpCode,
     Param,
     ParseUUIDPipe,
     Patch,
@@ -14,6 +16,7 @@ import {
     ApiBadRequestResponse,
     ApiBearerAuth,
     ApiCreatedResponse,
+    ApiNoContentResponse,
     ApiNotFoundResponse,
     ApiOkResponse,
     ApiOperation,
@@ -71,6 +74,25 @@ export class TasksController {
         @Body() dto: UpdateTaskDto,
     ) {
         return this.tasksService.update(request.user.userId, id, dto);
+    }
+
+    @Delete(':id')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Переместить свою задачу в корзину' })
+    @ApiParam({
+        name: 'id',
+        format: 'uuid',
+        description: 'Идентификатор задачи',
+    })
+    @ApiNoContentResponse({ description: 'Задача перемещена в корзину' })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiNotFoundResponse({ description: 'Активная задача не найдена' })
+    async remove(
+        @Req() request: AuthenticatedRequest,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<void> {
+        await this.tasksService.remove(request.user.userId, id);
     }
 
     @Get(':id')

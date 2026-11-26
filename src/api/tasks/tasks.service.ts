@@ -107,6 +107,23 @@ export class TasksService {
         };
     }
 
+    async remove(userId: string, id: string): Promise<void> {
+        const { count } = await this.prisma.task.updateMany({
+            where: {
+                id,
+                userId,
+                deletedAt: null,
+            },
+            data: {
+                deletedAt: new Date(),
+            },
+        });
+
+        if (count === 0) {
+            throw new NotFoundException('Task not found');
+        }
+    }
+
     async findAll(userId: string, query: FindTasksQueryDto) {
         const { page, limit } = query;
 
