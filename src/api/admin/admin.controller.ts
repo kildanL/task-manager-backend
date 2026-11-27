@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import {
     ApiBadRequestResponse,
     ApiBearerAuth,
@@ -9,9 +9,9 @@ import {
     ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@guard';
-import { AdminGuard } from './admin.guard';
+import { AdminGuard, type AdminRequest } from './admin.guard';
 import { AdminService } from './admin.service';
-import { AdminUsersResponseDto } from './dto/admin-users-response.dto';
+import { AdminUserResponseDto, AdminUsersResponseDto } from './dto/admin-users-response.dto';
 import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 
 @ApiTags('Admin')
@@ -20,6 +20,15 @@ import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 @Controller('admin')
 export class AdminController {
     constructor(private readonly adminService: AdminService) {}
+
+    @Get('me')
+    @ApiOperation({ summary: 'Получить профиль текущего администратора' })
+    @ApiOkResponse({ type: AdminUserResponseDto })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    getMe(@Req() request: AdminRequest): AdminUserResponseDto {
+        return request.admin;
+    }
 
     @Get('users')
     @ApiOperation({ summary: 'Получить список пользователей' })

@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import { setupSwagger } from './common/config/swagger.config';
 import { ConfigService } from '@nestjs/config';
+import { getFrontendOrigins } from './common/config/frontend-origins';
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
@@ -12,7 +13,7 @@ async function bootstrap() {
     app.setGlobalPrefix('api');
 
     app.enableCors({
-        origin: config.getOrThrow<string>('FRONTEND_ORIGIN'),
+        origin: getFrontendOrigins(config),
         credentials: true,
     });
 
