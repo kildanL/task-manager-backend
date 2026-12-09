@@ -1,4 +1,14 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, Req, UseGuards } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    Get,
+    Param,
+    ParseUUIDPipe,
+    Patch,
+    Query,
+    Req,
+    UseGuards,
+} from '@nestjs/common';
 import {
     ApiBadRequestResponse,
     ApiBearerAuth,
@@ -17,6 +27,7 @@ import { AdminUserResponseDto, AdminUsersResponseDto } from './dto/admin-users-r
 import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 import { AdminTaskDetailsResponseDto, AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
 import { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
+import { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth('access-token')
@@ -64,5 +75,20 @@ export class AdminController {
     @ApiNotFoundResponse({ description: 'Задача не найдена вне корзины' })
     findTask(@Param('id', new ParseUUIDPipe()) id: string): Promise<AdminTaskDetailsResponseDto> {
         return this.adminService.findTask(id);
+    }
+
+    @Patch('tasks/:id')
+    @ApiOperation({ summary: 'Изменить задачу вне корзины' })
+    @ApiParam({ name: 'id', format: 'uuid', description: 'Идентификатор задачи' })
+    @ApiOkResponse({ type: AdminTaskDetailsResponseDto })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID или поля задачи' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена вне корзины' })
+    updateTask(
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: UpdateAdminTaskDto,
+    ): Promise<AdminTaskDetailsResponseDto> {
+        return this.adminService.updateTask(id, dto);
     }
 }

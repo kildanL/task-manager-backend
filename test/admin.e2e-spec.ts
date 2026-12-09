@@ -211,7 +211,72 @@ describe('Admin (e2e)', () => {
             .expect(404);
     });
 
-    it('documents the admin lists and task details in Swagger', () => {
+    it('updates task fields for an admin and refuses updates to tasks in trash', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser('Task owner', `owner-${marker}@example.com`);
+        const category = await prisma.category.create({ data: { name: 'Work', userId: owner.id } });
+        const task = await prisma.task.create({
+            data: {
+                title: 'Original task',
+                description: 'Original description',
+                dueDate: new Date('2026-12-21T00:00:00.000Z'),
+                userId: owner.id,
+                categoryId: category.id,
+            },
+        });
+        const endpoint = `/api/admin/tasks/${task.id}`;
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const ownerToken = await jwt.signAsync({ userId: owner.id, email: owner.email });
+        const updateAsAdmin = () =>
+            request(app.getHttpServer()).patch(endpoint).auth(adminToken, { type: 'bearer' });
+
+        await request(app.getHttpServer()).patch(endpoint).send({ title: 'Changed' }).expect(401);
+        await request(app.getHttpServer())
+            .patch(endpoint)
+            .auth(ownerToken, { type: 'bearer' })
+            .send({ title: 'Changed' })
+            .expect(403);
+        await updateAsAdmin().send({ title: '   ' }).expect(400);
+        await updateAsAdmin().send({ dueDate: '2026-02-30' }).expect(400);
+
+        const response = await updateAsAdmin()
+            .send({
+                title: '  Edited task  ',
+                description: null,
+                status: 'DONE',
+                priority: 'HIGH',
+                dueDate: null,
+                userId: admin.id,
+                categoryId: null,
+            })
+            .expect(200);
+        expect(response.body).toEqual({
+            id: task.id,
+            title: 'Edited task',
+            description: null,
+            status: 'DONE',
+            priority: 'HIGH',
+            dueDate: null,
+            owner: { name: owner.name, email: owner.email },
+            category: { name: category.name },
+        });
+        const savedTask = await prisma.task.findUnique({ where: { id: task.id } });
+        expect(savedTask).toMatchObject({
+            title: 'Edited task',
+            description: null,
+            status: 'DONE',
+            priority: 'HIGH',
+            dueDate: null,
+            userId: owner.id,
+            categoryId: category.id,
+        });
+
+        await prisma.task.update({ where: { id: task.id }, data: { deletedAt: new Date() } });
+        await updateAsAdmin().send({ title: 'Changed in trash' }).expect(404);
+    });
+
+    it('documents the admin lists, task details and edits in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
         const operation = document.paths['/api/admin/users']?.get;
 
@@ -236,5 +301,8 @@ describe('Admin (e2e)', () => {
         const task = document.paths['/api/admin/tasks/{id}']?.get;
         expect(task?.security).toEqual([{ 'access-token': [] }]);
         expect(Object.keys(task?.responses ?? {})).toEqual(['200', '400', '401', '403', '404']);
+        const update = document.paths['/api/admin/tasks/{id}']?.patch;
+        expect(update?.security).toEqual([{ 'access-token': [] }]);
+        expect(Object.keys(update?.responses ?? {})).toEqual(['200', '400', '401', '403', '404']);
     });
 });

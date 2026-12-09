@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@prisma';
-import type { Prisma } from '@prisma-generated/client';
+import { Prisma } from '@prisma-generated/client';
 import type { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 import type { AdminUsersResponseDto } from './dto/admin-users-response.dto';
 import type {
@@ -9,6 +9,7 @@ import type {
     AdminTasksResponseDto,
 } from './dto/admin-tasks-response.dto';
 import type { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
+import type { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 
 function textFilter(value: string): Prisma.StringFilter {
@@ -25,6 +26,8 @@ const taskSelect = {
     category: { select: { name: true } },
 } satisfies Prisma.TaskSelect;
 
+const taskDetailsSelect = { ...taskSelect, description: true } satisfies Prisma.TaskSelect;
+
 function toAdminTask({
     user,
     dueDate,
@@ -33,6 +36,15 @@ function toAdminTask({
     select: typeof taskSelect;
 }>): AdminTaskResponseDto {
     return { ...task, owner: user, dueDate: formatDateOnly(dueDate) };
+}
+
+function toAdminTaskDetails({
+    description,
+    ...task
+}: Prisma.TaskGetPayload<{
+    select: typeof taskDetailsSelect;
+}>): AdminTaskDetailsResponseDto {
+    return { ...toAdminTask(task), description };
 }
 
 @Injectable()
@@ -91,12 +103,38 @@ export class AdminService {
     async findTask(id: string): Promise<AdminTaskDetailsResponseDto> {
         const task = await this.prisma.task.findUnique({
             where: { id, deletedAt: null },
-            select: { ...taskSelect, description: true },
+            select: taskDetailsSelect,
         });
 
         if (!task) throw new NotFoundException('Task not found');
 
-        const { description, ...summary } = task;
-        return { ...toAdminTask(summary), description };
+        return toAdminTaskDetails(task);
+    }
+
+    async updateTask(id: string, dto: UpdateAdminTaskDto): Promise<AdminTaskDetailsResponseDto> {
+        const { title, description, status, priority, dueDate } = dto;
+
+        try {
+            const task = await this.prisma.task.update({
+                where: { id, deletedAt: null },
+                data: {
+                    title,
+                    description,
+                    status,
+                    priority,
+                    dueDate:
+                        typeof dueDate === 'string'
+                            ? new Date(`${dueDate}T00:00:00.000Z`)
+                            : dueDate,
+                },
+                select: taskDetailsSelect,
+            });
+            return toAdminTaskDetails(task);
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                throw new NotFoundException('Task not found');
+            }
+            throw error;
+        }
     }
 }
