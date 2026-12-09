@@ -1,6 +1,7 @@
 import {
     Body,
     Controller,
+    Delete,
     Get,
     Param,
     ParseUUIDPipe,
@@ -12,6 +13,7 @@ import {
 import {
     ApiBadRequestResponse,
     ApiBearerAuth,
+    ApiConflictResponse,
     ApiForbiddenResponse,
     ApiNotFoundResponse,
     ApiOkResponse,
@@ -28,6 +30,7 @@ import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 import { AdminTaskDetailsResponseDto, AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
 import { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
 import { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
+import { AdminDeletedRecordDto } from './dto/admin-deleted-record.dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth('access-token')
@@ -53,6 +56,22 @@ export class AdminController {
     @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
     findUsers(@Query() query: FindAdminUsersQueryDto): Promise<AdminUsersResponseDto> {
         return this.adminService.findUsers(query);
+    }
+
+    @Delete('users/:id')
+    @ApiOperation({ summary: 'Удалить пользователя, его задачи, категории и сессии' })
+    @ApiParam({ name: 'id', format: 'uuid', description: 'Идентификатор пользователя' })
+    @ApiOkResponse({ type: AdminDeletedRecordDto })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    @ApiNotFoundResponse({ description: 'Пользователь не найден' })
+    @ApiConflictResponse({ description: 'Нельзя удалить свой аккаунт' })
+    removeUser(
+        @Req() request: AdminRequest,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<AdminDeletedRecordDto> {
+        return this.adminService.removeUser(id, request.admin.id);
     }
 
     @Get('tasks')
@@ -90,5 +109,17 @@ export class AdminController {
         @Body() dto: UpdateAdminTaskDto,
     ): Promise<AdminTaskDetailsResponseDto> {
         return this.adminService.updateTask(id, dto);
+    }
+
+    @Delete('tasks/:id')
+    @ApiOperation({ summary: 'Переместить задачу в корзину' })
+    @ApiParam({ name: 'id', format: 'uuid', description: 'Идентификатор задачи' })
+    @ApiOkResponse({ type: AdminDeletedRecordDto })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена вне корзины' })
+    removeTask(@Param('id', new ParseUUIDPipe()) id: string): Promise<AdminDeletedRecordDto> {
+        return this.adminService.removeTask(id);
     }
 }

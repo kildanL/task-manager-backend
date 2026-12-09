@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@prisma';
 import { Prisma } from '@prisma-generated/client';
 import type { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
@@ -74,6 +74,15 @@ export class AdminService {
         return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
     }
 
+    async removeUser(id: string, adminId: string): Promise<{ id: string }> {
+        if (id === adminId) throw new ConflictException('Cannot delete your own account');
+
+        const { count } = await this.prisma.user.deleteMany({ where: { id } });
+        if (count === 0) throw new NotFoundException('User not found');
+
+        return { id };
+    }
+
     async findTasks(query: FindAdminTasksQueryDto): Promise<AdminTasksResponseDto> {
         const { page, limit, search, owner, category, status, priority } = query;
         const where: Prisma.TaskWhereInput = { deletedAt: null, status, priority };
@@ -136,5 +145,15 @@ export class AdminService {
             }
             throw error;
         }
+    }
+
+    async removeTask(id: string): Promise<{ id: string }> {
+        const { count } = await this.prisma.task.updateMany({
+            where: { id, deletedAt: null },
+            data: { deletedAt: new Date() },
+        });
+        if (count === 0) throw new NotFoundException('Task not found');
+
+        return { id };
     }
 }
