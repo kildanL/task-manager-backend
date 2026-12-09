@@ -38,6 +38,11 @@ export class AdminTaskResponseDto {
     category: AdminTaskCategoryDto | null;
 }
 
+export class AdminTaskDetailsResponseDto extends AdminTaskResponseDto {
+    @ApiProperty({ type: String, nullable: true })
+    description: string | null;
+}
+
 export class AdminTasksResponseDto {
     @ApiProperty({ type: () => AdminTaskResponseDto, isArray: true })
     data: AdminTaskResponseDto[];

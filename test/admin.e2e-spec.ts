@@ -166,7 +166,52 @@ describe('Admin (e2e)', () => {
         await requestTasks().query({ status: 'INVALID' }).expect(400);
     });
 
-    it('documents the admin lists and query parameters in Swagger', () => {
+    it('returns task details to an administrator and hides trashed tasks', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser('Task owner', `owner-${marker}@example.com`);
+        const task = await prisma.task.create({
+            data: { title: 'View task', description: 'Full task description', userId: owner.id },
+        });
+        const endpoint = `/api/admin/tasks/${task.id}`;
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const ownerToken = await jwt.signAsync({ userId: owner.id, email: owner.email });
+
+        await request(app.getHttpServer()).get(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(ownerToken, { type: 'bearer' })
+            .expect(403);
+        await request(app.getHttpServer())
+            .get('/api/admin/tasks/invalid')
+            .auth(adminToken, { type: 'bearer' })
+            .expect(400);
+        await request(app.getHttpServer())
+            .get(`/api/admin/tasks/${randomUUID()}`)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(200, {
+                id: task.id,
+                title: 'View task',
+                description: 'Full task description',
+                owner: { name: owner.name, email: owner.email },
+                category: null,
+                status: 'TODO',
+                priority: 'MEDIUM',
+                dueDate: null,
+            });
+
+        await prisma.task.update({ where: { id: task.id }, data: { deletedAt: new Date() } });
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+    });
+
+    it('documents the admin lists and task details in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
         const operation = document.paths['/api/admin/users']?.get;
 
@@ -188,5 +233,8 @@ describe('Admin (e2e)', () => {
                 ),
             ),
         );
+        const task = document.paths['/api/admin/tasks/{id}']?.get;
+        expect(task?.security).toEqual([{ 'access-token': [] }]);
+        expect(Object.keys(task?.responses ?? {})).toEqual(['200', '400', '401', '403', '404']);
     });
 });

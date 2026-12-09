@@ -1,10 +1,12 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query, Req, UseGuards } from '@nestjs/common';
 import {
     ApiBadRequestResponse,
     ApiBearerAuth,
     ApiForbiddenResponse,
+    ApiNotFoundResponse,
     ApiOkResponse,
     ApiOperation,
+    ApiParam,
     ApiTags,
     ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -13,7 +15,7 @@ import { AdminGuard, type AdminRequest } from './admin.guard';
 import { AdminService } from './admin.service';
 import { AdminUserResponseDto, AdminUsersResponseDto } from './dto/admin-users-response.dto';
 import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
-import { AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
+import { AdminTaskDetailsResponseDto, AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
 import { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
 
 @ApiTags('Admin')
@@ -50,5 +52,17 @@ export class AdminController {
     @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
     findTasks(@Query() query: FindAdminTasksQueryDto): Promise<AdminTasksResponseDto> {
         return this.adminService.findTasks(query);
+    }
+
+    @Get('tasks/:id')
+    @ApiOperation({ summary: 'Получить карточку задачи вне корзины' })
+    @ApiParam({ name: 'id', format: 'uuid', description: 'Идентификатор задачи' })
+    @ApiOkResponse({ type: AdminTaskDetailsResponseDto })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена вне корзины' })
+    findTask(@Param('id', new ParseUUIDPipe()) id: string): Promise<AdminTaskDetailsResponseDto> {
+        return this.adminService.findTask(id);
     }
 }

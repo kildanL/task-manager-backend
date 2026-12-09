@@ -1,14 +1,38 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@prisma';
 import type { Prisma } from '@prisma-generated/client';
 import type { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 import type { AdminUsersResponseDto } from './dto/admin-users-response.dto';
-import type { AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
+import type {
+    AdminTaskDetailsResponseDto,
+    AdminTaskResponseDto,
+    AdminTasksResponseDto,
+} from './dto/admin-tasks-response.dto';
 import type { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 
 function textFilter(value: string): Prisma.StringFilter {
     return { contains: value.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' };
+}
+
+const taskSelect = {
+    id: true,
+    title: true,
+    status: true,
+    priority: true,
+    dueDate: true,
+    user: { select: { name: true, email: true } },
+    category: { select: { name: true } },
+} satisfies Prisma.TaskSelect;
+
+function toAdminTask({
+    user,
+    dueDate,
+    ...task
+}: Prisma.TaskGetPayload<{
+    select: typeof taskSelect;
+}>): AdminTaskResponseDto {
+    return { ...task, owner: user, dueDate: formatDateOnly(dueDate) };
 }
 
 @Injectable()
@@ -52,15 +76,7 @@ export class AdminService {
         const [tasks, total] = await this.prisma.$transaction([
             this.prisma.task.findMany({
                 where,
-                select: {
-                    id: true,
-                    title: true,
-                    status: true,
-                    priority: true,
-                    dueDate: true,
-                    user: { select: { name: true, email: true } },
-                    category: { select: { name: true } },
-                },
+                select: taskSelect,
                 orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
                 skip: (page - 1) * limit,
                 take: limit,
@@ -68,11 +84,19 @@ export class AdminService {
             this.prisma.task.count({ where }),
         ]);
 
-        const data = tasks.map(({ user, dueDate, ...task }) => ({
-            ...task,
-            owner: user,
-            dueDate: formatDateOnly(dueDate),
-        }));
+        const data = tasks.map(toAdminTask);
         return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    }
+
+    async findTask(id: string): Promise<AdminTaskDetailsResponseDto> {
+        const task = await this.prisma.task.findUnique({
+            where: { id, deletedAt: null },
+            select: { ...taskSelect, description: true },
+        });
+
+        if (!task) throw new NotFoundException('Task not found');
+
+        const { description, ...summary } = task;
+        return { ...toAdminTask(summary), description };
     }
 }
