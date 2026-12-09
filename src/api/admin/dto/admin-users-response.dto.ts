@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRole } from '@prisma-generated/enums';
+import { AdminPaginationDto } from './admin-pagination.dto';
 
 export class AdminUserResponseDto {
     @ApiProperty({ format: 'uuid' })
@@ -18,19 +19,7 @@ export class AdminUserResponseDto {
     createdAt: Date;
 }
 
-export class AdminUsersPaginationDto {
-    @ApiProperty({ type: 'integer', example: 25 })
-    total: number;
-
-    @ApiProperty({ type: 'integer', example: 1 })
-    page: number;
-
-    @ApiProperty({ type: 'integer', example: 10 })
-    limit: number;
-
-    @ApiProperty({ type: 'integer', example: 3 })
-    totalPages: number;
-}
+export class AdminUsersPaginationDto extends AdminPaginationDto {}
 
 export class AdminUsersResponseDto {
     @ApiProperty({ type: () => AdminUserResponseDto, isArray: true })

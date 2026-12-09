@@ -13,6 +13,8 @@ import { AdminGuard, type AdminRequest } from './admin.guard';
 import { AdminService } from './admin.service';
 import { AdminUserResponseDto, AdminUsersResponseDto } from './dto/admin-users-response.dto';
 import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
+import { AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
+import { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth('access-token')
@@ -38,5 +40,15 @@ export class AdminController {
     @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
     findUsers(@Query() query: FindAdminUsersQueryDto): Promise<AdminUsersResponseDto> {
         return this.adminService.findUsers(query);
+    }
+
+    @Get('tasks')
+    @ApiOperation({ summary: 'Получить список задач вне корзины' })
+    @ApiOkResponse({ type: AdminTasksResponseDto })
+    @ApiBadRequestResponse({ description: 'Некорректные параметры запроса' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    findTasks(@Query() query: FindAdminTasksQueryDto): Promise<AdminTasksResponseDto> {
+        return this.adminService.findTasks(query);
     }
 }

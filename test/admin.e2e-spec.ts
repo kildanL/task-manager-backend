@@ -8,7 +8,7 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 
-describe('Admin users (e2e)', () => {
+describe('Admin (e2e)', () => {
     let app: INestApplication<App>;
     let prisma: PrismaService;
     let jwt: JwtService;
@@ -50,6 +50,11 @@ describe('Admin users (e2e)', () => {
         await request(app.getHttpServer()).get('/api/admin/users').expect(401);
         await request(app.getHttpServer())
             .get('/api/admin/users')
+            .auth(token, { type: 'bearer' })
+            .expect(403);
+        await request(app.getHttpServer()).get('/api/admin/tasks').expect(401);
+        await request(app.getHttpServer())
+            .get('/api/admin/tasks')
             .auth(token, { type: 'bearer' })
             .expect(403);
     });
@@ -97,7 +102,71 @@ describe('Admin users (e2e)', () => {
             .expect(400);
     });
 
-    it('documents the admin users route and its query parameters in Swagger', () => {
+    it('lists tasks across owners, filters results and excludes trash', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser(`Owner ${marker}`, `owner-${marker}@example.com`);
+        const category = await prisma.category.create({
+            data: { name: 'Personal errands', userId: owner.id },
+        });
+        const title = `Review ${marker}`;
+        const dueDate = new Date('2026-12-15T00:00:00.000Z');
+        const first = await prisma.task.create({
+            data: {
+                title,
+                userId: owner.id,
+                categoryId: category.id,
+                priority: 'HIGH',
+                status: 'IN_PROGRESS',
+                dueDate,
+            },
+        });
+        const second = await prisma.task.create({ data: { title, userId: admin.id } });
+        await prisma.task.create({
+            data: { title, userId: owner.id, deletedAt: new Date() },
+        });
+
+        const token = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const endpoint = '/api/admin/tasks';
+        const requestTasks = () =>
+            request(app.getHttpServer()).get(endpoint).auth(token, { type: 'bearer' });
+        const search = marker.toUpperCase();
+        const firstPage = await requestTasks().query({ search, limit: 1 }).expect(200);
+        const secondPage = await requestTasks().query({ search, limit: 1, page: 2 }).expect(200);
+        expect(firstPage.body.meta).toEqual({ total: 2, page: 1, limit: 1, totalPages: 2 });
+        expect(secondPage.body.meta).toEqual({ total: 2, page: 2, limit: 1, totalPages: 2 });
+        const tasks = [...firstPage.body.data, ...secondPage.body.data];
+        expect(tasks.map((task) => task.id).sort()).toEqual([first.id, second.id].sort());
+        expect(tasks.find((task) => task.id === second.id)).toMatchObject({
+            category: null,
+            dueDate: null,
+        });
+
+        const filtered = await requestTasks()
+            .query({
+                search,
+                owner: owner.email.toUpperCase(),
+                category: 'ERRANDS',
+                status: 'IN_PROGRESS',
+                priority: 'HIGH',
+            })
+            .expect(200);
+        expect(filtered.body.data).toEqual([
+            {
+                id: first.id,
+                title,
+                status: 'IN_PROGRESS',
+                priority: 'HIGH',
+                dueDate: '2026-12-15',
+                owner: { name: owner.name, email: owner.email },
+                category: { name: category.name },
+            },
+        ]);
+        expect(filtered.body.meta.total).toBe(1);
+        await requestTasks().query({ status: 'INVALID' }).expect(400);
+    });
+
+    it('documents the admin lists and query parameters in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
         const operation = document.paths['/api/admin/users']?.get;
 
@@ -110,5 +179,14 @@ describe('Admin users (e2e)', () => {
             ),
         );
         expect(Object.keys(operation?.responses ?? {})).toEqual(['200', '400', '401', '403']);
+        const tasks = document.paths['/api/admin/tasks']?.get;
+        expect(tasks?.security).toEqual([{ 'access-token': [] }]);
+        expect(tasks?.parameters).toEqual(
+            expect.arrayContaining(
+                ['page', 'limit', 'search', 'owner', 'category', 'status', 'priority'].map((name) =>
+                    expect.objectContaining({ name, in: 'query' }),
+                ),
+            ),
+        );
     });
 });
