@@ -45,6 +45,7 @@ import { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
 import { FindAdminTrashQueryDto } from './dto/find-admin-trash-query.dto';
 import { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
 import { AdminDeletedRecordDto } from './dto/admin-deleted-record.dto';
+import { AdminStatsResponseDto } from './dto/admin-stats-response.dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth('access-token')
@@ -60,6 +61,15 @@ export class AdminController {
     @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
     getMe(@Req() request: AdminRequest): AdminUserResponseDto {
         return request.admin;
+    }
+
+    @Get('stats')
+    @ApiOperation({ summary: 'Получить сводную статистику админки' })
+    @ApiOkResponse({ type: AdminStatsResponseDto })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    findStats(): Promise<AdminStatsResponseDto> {
+        return this.adminService.findStats();
     }
 
     @Get('users')

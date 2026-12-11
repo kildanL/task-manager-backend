@@ -629,8 +629,51 @@ describe('Admin (e2e)', () => {
         });
     });
 
+    it('summarizes all accounts and counts trashed tasks separately from task statuses', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const token = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const endpoint = '/api/admin/stats';
+        const countStats = () =>
+            request(app.getHttpServer()).get(endpoint).auth(token, { type: 'bearer' });
+        const baseline = (await countStats().expect(200)).body;
+
+        const user = await createUser('Task owner', `owner-${marker}@example.com`);
+        const userToken = await jwt.signAsync({ userId: user.id, email: user.email });
+        await prisma.category.create({ data: { name: 'Work', userId: user.id } });
+        await prisma.task.createMany({
+            data: [
+                { title: 'To do', userId: user.id, status: 'TODO' },
+                { title: 'In progress', userId: admin.id, status: 'IN_PROGRESS' },
+                { title: 'Done', userId: user.id, status: 'DONE' },
+                { title: 'Trashed to do', userId: user.id, status: 'TODO', deletedAt: new Date() },
+                { title: 'Trashed done', userId: admin.id, status: 'DONE', deletedAt: new Date() },
+            ],
+        });
+
+        await request(app.getHttpServer()).get(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(userToken, { type: 'bearer' })
+            .expect(403);
+        await countStats().expect(200, {
+            users: baseline.users + 1,
+            categories: baseline.categories + 1,
+            tasks: {
+                total: baseline.tasks.total + 3,
+                todo: baseline.tasks.todo + 1,
+                inProgress: baseline.tasks.inProgress + 1,
+                done: baseline.tasks.done + 1,
+            },
+            trash: baseline.trash + 2,
+        });
+    });
+
     it('documents the admin lists and actions in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+        const stats = document.paths['/api/admin/stats']?.get;
+        expect(stats?.security).toEqual([{ 'access-token': [] }]);
+        expect(Object.keys(stats?.responses ?? {})).toEqual(['200', '401', '403']);
         const user = document.paths['/api/admin/users/{id}']?.get;
         expect(user?.security).toEqual([{ 'access-token': [] }]);
         expect(Object.keys(user?.responses ?? {})).toEqual(['200', '400', '401', '403', '404']);

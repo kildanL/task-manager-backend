@@ -18,6 +18,8 @@ import type { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
 import type { FindAdminTrashQueryDto } from './dto/find-admin-trash-query.dto';
 import type { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
+import { summarizeTaskStatusCounts } from '@tasks/utils/summarize-task-status-counts';
+import type { AdminStatsResponseDto } from './dto/admin-stats-response.dto';
 
 function textFilter(value: string): Prisma.StringFilter {
     return { contains: value.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' };
@@ -71,6 +73,24 @@ function toAdminTaskDetails({
 @Injectable()
 export class AdminService {
     constructor(private readonly prisma: PrismaService) {}
+
+    async findStats(): Promise<AdminStatsResponseDto> {
+        const [users, categories, groups, trash] = await this.prisma.$transaction(
+            [
+                this.prisma.user.count(),
+                this.prisma.category.count(),
+                this.prisma.task.groupBy({
+                    by: ['status'],
+                    where: { deletedAt: null },
+                    _count: { _all: true },
+                }),
+                this.prisma.task.count({ where: { deletedAt: { not: null } } }),
+            ],
+            { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+        );
+
+        return { users, categories, tasks: summarizeTaskStatusCounts(groups), trash };
+    }
 
     async findUsers(query: FindAdminUsersQueryDto): Promise<AdminUsersResponseDto> {
         const { page, limit, search, role } = query;
