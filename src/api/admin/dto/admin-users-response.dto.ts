@@ -21,6 +21,17 @@ export class AdminUserResponseDto {
 
 export class AdminUsersPaginationDto extends AdminPaginationDto {}
 
+export class AdminUserDetailsResponseDto extends AdminUserResponseDto {
+    @ApiProperty({ type: 'integer', minimum: 0 })
+    categoryCount: number;
+
+    @ApiProperty({ type: 'integer', minimum: 0, description: 'Количество задач вне корзины' })
+    activeTaskCount: number;
+
+    @ApiProperty({ type: 'integer', minimum: 0, description: 'Количество задач в корзине' })
+    trashedTaskCount: number;
+}
+
 export class AdminUsersResponseDto {
     @ApiProperty({ type: () => AdminUserResponseDto, isArray: true })
     data: AdminUserResponseDto[];

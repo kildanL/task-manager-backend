@@ -2,7 +2,10 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { PrismaService } from '@prisma';
 import { Prisma } from '@prisma-generated/client';
 import type { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
-import type { AdminUsersResponseDto } from './dto/admin-users-response.dto';
+import type {
+    AdminUserDetailsResponseDto,
+    AdminUsersResponseDto,
+} from './dto/admin-users-response.dto';
 import type { AdminCategoriesResponseDto } from './dto/admin-categories-response.dto';
 import type { FindAdminCategoriesQueryDto } from './dto/find-admin-categories-query.dto';
 import type {
@@ -26,6 +29,13 @@ function nameOrEmailFilter(value: string): Prisma.UserWhereInput {
 }
 
 const ownerSelect = { select: { name: true, email: true } } satisfies Prisma.UserDefaultArgs;
+const userSelect = {
+    id: true,
+    name: true,
+    email: true,
+    role: true,
+    createdAt: true,
+} satisfies Prisma.UserSelect;
 
 const taskSelect = {
     id: true,
@@ -72,7 +82,7 @@ export class AdminService {
         const [data, total] = await this.prisma.$transaction([
             this.prisma.user.findMany({
                 where,
-                select: { id: true, name: true, email: true, role: true, createdAt: true },
+                select: userSelect,
                 orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
                 skip: (page - 1) * limit,
                 take: limit,
@@ -81,6 +91,36 @@ export class AdminService {
         ]);
 
         return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    }
+
+    async findUser(id: string): Promise<AdminUserDetailsResponseDto> {
+        const [user, trashedTaskCount] = await this.prisma.$transaction(
+            [
+                this.prisma.user.findUnique({
+                    where: { id },
+                    select: {
+                        ...userSelect,
+                        _count: {
+                            select: {
+                                categories: true,
+                                tasks: { where: { deletedAt: null } },
+                            },
+                        },
+                    },
+                }),
+                this.prisma.task.count({ where: { userId: id, deletedAt: { not: null } } }),
+            ],
+            { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+        );
+        if (!user) throw new NotFoundException('User not found');
+
+        const { _count, ...profile } = user;
+        return {
+            ...profile,
+            categoryCount: _count.categories,
+            activeTaskCount: _count.tasks,
+            trashedTaskCount,
+        };
     }
 
     async removeUser(id: string, adminId: string): Promise<{ id: string }> {

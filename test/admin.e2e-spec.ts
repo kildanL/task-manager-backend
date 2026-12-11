@@ -575,8 +575,65 @@ describe('Admin (e2e)', () => {
         await getCategories().query({ limit: 101 }).expect(400);
     });
 
-    it('documents the admin lists and task actions in Swagger', () => {
+    it('returns a user profile with counters scoped to that user', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const user = await createUser('Target user', `user-${marker}@example.com`);
+        const category = await prisma.category.create({ data: { name: 'Work', userId: user.id } });
+        await prisma.task.createMany({
+            data: [
+                { title: 'Active', userId: user.id, categoryId: category.id },
+                { title: 'Completed', userId: user.id, status: 'DONE' },
+                { title: 'Trashed', userId: user.id, deletedAt: new Date() },
+                { title: 'Another account task', userId: admin.id },
+            ],
+        });
+
+        const endpoint = `/api/admin/users/${user.id}`;
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const userToken = await jwt.signAsync({ userId: user.id, email: user.email });
+        await request(app.getHttpServer()).get(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(userToken, { type: 'bearer' })
+            .expect(403);
+        await request(app.getHttpServer())
+            .get('/api/admin/users/invalid')
+            .auth(adminToken, { type: 'bearer' })
+            .expect(400);
+        await request(app.getHttpServer())
+            .get(`/api/admin/users/${randomUUID()}`)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(200, {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                createdAt: user.createdAt.toISOString(),
+                categoryCount: 1,
+                activeTaskCount: 2,
+                trashedTaskCount: 1,
+            });
+        const adminProfile = await request(app.getHttpServer())
+            .get(`/api/admin/users/${admin.id}`)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(200);
+        expect(adminProfile.body).toMatchObject({
+            categoryCount: 0,
+            activeTaskCount: 1,
+            trashedTaskCount: 0,
+        });
+    });
+
+    it('documents the admin lists and actions in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+        const user = document.paths['/api/admin/users/{id}']?.get;
+        expect(user?.security).toEqual([{ 'access-token': [] }]);
+        expect(Object.keys(user?.responses ?? {})).toEqual(['200', '400', '401', '403', '404']);
         const categories = document.paths['/api/admin/categories']?.get;
         expect(categories?.security).toEqual([{ 'access-token': [] }]);
         expect(categories?.parameters).toEqual(
