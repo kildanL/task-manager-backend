@@ -1,19 +1,14 @@
 import { ApiProperty, PickType } from '@nestjs/swagger';
 import { TaskPriority, TaskStatus } from '@prisma-generated/enums';
 import { AdminPaginationDto } from './admin-pagination.dto';
+import { AdminOwnerResponseDto } from './admin-owner-response.dto';
 
 class AdminTaskCategoryDto {
     @ApiProperty()
     name: string;
 }
 
-class AdminTaskOwnerDto {
-    @ApiProperty()
-    name: string;
-
-    @ApiProperty({ format: 'email' })
-    email: string;
-}
+class AdminTaskOwnerDto extends AdminOwnerResponseDto {}
 
 export class AdminTaskResponseDto {
     @ApiProperty({ format: 'uuid' })

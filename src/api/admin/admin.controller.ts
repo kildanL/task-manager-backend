@@ -30,6 +30,8 @@ import { AdminGuard, type AdminRequest } from './admin.guard';
 import { AdminService } from './admin.service';
 import { AdminUserResponseDto, AdminUsersResponseDto } from './dto/admin-users-response.dto';
 import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
+import { AdminCategoriesResponseDto } from './dto/admin-categories-response.dto';
+import { FindAdminCategoriesQueryDto } from './dto/find-admin-categories-query.dto';
 import {
     AdminTaskDetailsResponseDto,
     AdminTasksResponseDto,
@@ -80,6 +82,18 @@ export class AdminController {
         @Param('id', new ParseUUIDPipe()) id: string,
     ): Promise<AdminDeletedRecordDto> {
         return this.adminService.removeUser(id, request.admin.id);
+    }
+
+    @Get('categories')
+    @ApiOperation({ summary: 'Получить список категорий всех пользователей' })
+    @ApiOkResponse({ type: AdminCategoriesResponseDto })
+    @ApiBadRequestResponse({ description: 'Некорректные параметры запроса' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    findCategories(
+        @Query() query: FindAdminCategoriesQueryDto,
+    ): Promise<AdminCategoriesResponseDto> {
+        return this.adminService.findCategories(query);
     }
 
     @Get('tasks')

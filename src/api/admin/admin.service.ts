@@ -3,6 +3,8 @@ import { PrismaService } from '@prisma';
 import { Prisma } from '@prisma-generated/client';
 import type { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
 import type { AdminUsersResponseDto } from './dto/admin-users-response.dto';
+import type { AdminCategoriesResponseDto } from './dto/admin-categories-response.dto';
+import type { FindAdminCategoriesQueryDto } from './dto/find-admin-categories-query.dto';
 import type {
     AdminTaskDetailsResponseDto,
     AdminTaskResponseDto,
@@ -18,7 +20,12 @@ function textFilter(value: string): Prisma.StringFilter {
     return { contains: value.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' };
 }
 
-const taskOwnerSelect = { select: { name: true, email: true } } satisfies Prisma.UserDefaultArgs;
+function nameOrEmailFilter(value: string): Prisma.UserWhereInput {
+    const filter = textFilter(value);
+    return { OR: [{ name: filter }, { email: filter }] };
+}
+
+const ownerSelect = { select: { name: true, email: true } } satisfies Prisma.UserDefaultArgs;
 
 const taskSelect = {
     id: true,
@@ -26,7 +33,7 @@ const taskSelect = {
     status: true,
     priority: true,
     dueDate: true,
-    user: taskOwnerSelect,
+    user: ownerSelect,
     category: { select: { name: true } },
 } satisfies Prisma.TaskSelect;
 
@@ -57,12 +64,10 @@ export class AdminService {
 
     async findUsers(query: FindAdminUsersQueryDto): Promise<AdminUsersResponseDto> {
         const { page, limit, search, role } = query;
-        const where: Prisma.UserWhereInput = { role };
-
-        if (search) {
-            const filter = textFilter(search);
-            where.OR = [{ name: filter }, { email: filter }];
-        }
+        const where: Prisma.UserWhereInput = {
+            role,
+            ...(search ? nameOrEmailFilter(search) : {}),
+        };
 
         const [data, total] = await this.prisma.$transaction([
             this.prisma.user.findMany({
@@ -87,16 +92,45 @@ export class AdminService {
         return { id };
     }
 
+    async findCategories(query: FindAdminCategoriesQueryDto): Promise<AdminCategoriesResponseDto> {
+        const { page, limit, search, owner } = query;
+        const where: Prisma.CategoryWhereInput = {
+            name: search ? textFilter(search) : undefined,
+            user: owner ? { is: nameOrEmailFilter(owner) } : undefined,
+        };
+        const [categories, total] = await this.prisma.$transaction([
+            this.prisma.category.findMany({
+                where,
+                select: {
+                    id: true,
+                    name: true,
+                    color: true,
+                    user: ownerSelect,
+                    _count: {
+                        select: { tasks: { where: { deletedAt: null, status: { not: 'DONE' } } } },
+                    },
+                },
+                orderBy: [{ name: 'asc' }, { id: 'asc' }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.category.count({ where }),
+        ]);
+        const data = categories.map(({ user, _count, ...category }) => ({
+            ...category,
+            owner: user,
+            taskCount: _count.tasks,
+        }));
+        return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    }
+
     async findTasks(query: FindAdminTasksQueryDto): Promise<AdminTasksResponseDto> {
         const { page, limit, search, owner, category, status, priority } = query;
         const where: Prisma.TaskWhereInput = { deletedAt: null, status, priority };
 
         if (search) where.title = textFilter(search);
         if (category) where.category = { is: { name: textFilter(category) } };
-        if (owner) {
-            const filter = textFilter(owner);
-            where.user = { is: { OR: [{ name: filter }, { email: filter }] } };
-        }
+        if (owner) where.user = { is: nameOrEmailFilter(owner) };
 
         const [tasks, total] = await this.prisma.$transaction([
             this.prisma.task.findMany({
@@ -122,7 +156,7 @@ export class AdminService {
         const [tasks, total] = await this.prisma.$transaction([
             this.prisma.task.findMany({
                 where,
-                select: { id: true, title: true, user: taskOwnerSelect, deletedAt: true },
+                select: { id: true, title: true, user: ownerSelect, deletedAt: true },
                 orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
                 skip: (page - 1) * limit,
                 take: limit,

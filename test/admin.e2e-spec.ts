@@ -515,8 +515,77 @@ describe('Admin (e2e)', () => {
         expect(trash.body.data).toEqual([]);
     });
 
+    it('lists categories across owners and counts only unfinished tasks outside trash', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser(`Category owner ${marker}`, `owner-${marker}@example.com`);
+        const category = await prisma.category.create({
+            data: { name: `Alpha ${marker}`, color: '#3B82F6', userId: owner.id },
+        });
+        const empty = await prisma.category.create({
+            data: { name: `Beta ${marker}`, userId: admin.id },
+        });
+        const fields = { userId: owner.id, categoryId: category.id };
+        await prisma.task.createMany({
+            data: [
+                { ...fields, title: 'To do', status: 'TODO' },
+                { ...fields, title: 'In progress', status: 'IN_PROGRESS' },
+                { ...fields, title: 'Done', status: 'DONE' },
+                { ...fields, title: 'Trashed', status: 'TODO', deletedAt: new Date() },
+                { title: 'Uncategorized', userId: owner.id },
+            ],
+        });
+
+        const endpoint = '/api/admin/categories';
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const ownerToken = await jwt.signAsync({ userId: owner.id, email: owner.email });
+        await request(app.getHttpServer()).get(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(ownerToken, { type: 'bearer' })
+            .expect(403);
+
+        const getCategories = () =>
+            request(app.getHttpServer()).get(endpoint).auth(adminToken, { type: 'bearer' });
+        const search = marker.toUpperCase();
+        const firstPage = await getCategories().query({ search, limit: 1 }).expect(200);
+        expect(firstPage.body).toEqual({
+            data: [
+                {
+                    id: category.id,
+                    name: category.name,
+                    color: category.color,
+                    owner: { name: owner.name, email: owner.email },
+                    taskCount: 2,
+                },
+            ],
+            meta: { total: 2, page: 1, limit: 1, totalPages: 2 },
+        });
+        const secondPage = await getCategories().query({ search, page: 2, limit: 1 }).expect(200);
+        expect(secondPage.body.data).toEqual([
+            expect.objectContaining({ id: empty.id, taskCount: 0 }),
+        ]);
+        for (const ownerFilter of [owner.name.toUpperCase(), owner.email.toUpperCase()]) {
+            const filtered = await getCategories()
+                .query({ search, owner: ownerFilter })
+                .expect(200);
+            expect(filtered.body.data).toEqual(firstPage.body.data);
+            expect(filtered.body.meta.total).toBe(1);
+        }
+        await getCategories().query({ limit: 101 }).expect(400);
+    });
+
     it('documents the admin lists and task actions in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+        const categories = document.paths['/api/admin/categories']?.get;
+        expect(categories?.security).toEqual([{ 'access-token': [] }]);
+        expect(categories?.parameters).toEqual(
+            expect.arrayContaining(
+                ['page', 'limit', 'search', 'owner'].map((name) =>
+                    expect.objectContaining({ name, in: 'query' }),
+                ),
+            ),
+        );
         const trash = document.paths['/api/admin/tasks/trash']?.get;
         expect(trash?.security).toEqual([{ 'access-token': [] }]);
         const restore = document.paths['/api/admin/tasks/{id}/restore']?.post;
