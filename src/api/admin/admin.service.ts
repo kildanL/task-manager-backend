@@ -186,4 +186,29 @@ export class AdminService {
 
         return { id };
     }
+
+    async restoreTask(id: string): Promise<AdminTaskDetailsResponseDto> {
+        try {
+            const task = await this.prisma.task.update({
+                where: { id, deletedAt: { not: null } },
+                data: { deletedAt: null },
+                select: taskDetailsSelect,
+            });
+            return toAdminTaskDetails(task);
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                throw new NotFoundException('Task not found in trash');
+            }
+            throw error;
+        }
+    }
+
+    async removeTaskPermanently(id: string): Promise<{ id: string }> {
+        const { count } = await this.prisma.task.deleteMany({
+            where: { id, deletedAt: { not: null } },
+        });
+        if (count === 0) throw new NotFoundException('Task not found in trash');
+
+        return { id };
+    }
 }

@@ -3,9 +3,12 @@ import {
     Controller,
     Delete,
     Get,
+    HttpCode,
+    HttpStatus,
     Param,
     ParseUUIDPipe,
     Patch,
+    Post,
     Query,
     Req,
     UseGuards,
@@ -136,5 +139,34 @@ export class AdminController {
     @ApiNotFoundResponse({ description: 'Задача не найдена вне корзины' })
     removeTask(@Param('id', new ParseUUIDPipe()) id: string): Promise<AdminDeletedRecordDto> {
         return this.adminService.removeTask(id);
+    }
+
+    @Post('tasks/:id/restore')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Восстановить задачу из корзины' })
+    @ApiParam({ name: 'id', format: 'uuid', description: 'Идентификатор задачи' })
+    @ApiOkResponse({ type: AdminTaskDetailsResponseDto })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена в корзине' })
+    restoreTask(
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<AdminTaskDetailsResponseDto> {
+        return this.adminService.restoreTask(id);
+    }
+
+    @Delete('tasks/:id/permanent')
+    @ApiOperation({ summary: 'Окончательно удалить задачу из корзины' })
+    @ApiParam({ name: 'id', format: 'uuid', description: 'Идентификатор задачи' })
+    @ApiOkResponse({ type: AdminDeletedRecordDto })
+    @ApiBadRequestResponse({ description: 'Некорректный UUID' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена в корзине' })
+    removeTaskPermanently(
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<AdminDeletedRecordDto> {
+        return this.adminService.removeTaskPermanently(id);
     }
 }

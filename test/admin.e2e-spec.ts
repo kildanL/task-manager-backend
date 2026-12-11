@@ -401,10 +401,136 @@ describe('Admin (e2e)', () => {
         await requestTrash().query({ limit: 101 }).expect(400);
     });
 
-    it('documents the admin lists, task details, edits and deletions in Swagger', () => {
+    it('restores a trashed task for an admin without changing its metadata', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser('Task owner', `owner-${marker}@example.com`);
+        const category = await prisma.category.create({ data: { name: 'Work', userId: owner.id } });
+        const task = await prisma.task.create({
+            data: {
+                title: `Restore ${marker}`,
+                description: 'Task description',
+                userId: owner.id,
+                categoryId: category.id,
+                status: 'DONE',
+                priority: 'HIGH',
+                dueDate: new Date('2026-12-15T00:00:00.000Z'),
+                deletedAt: new Date(),
+            },
+        });
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const ownerToken = await jwt.signAsync({ userId: owner.id, email: owner.email });
+        const endpoint = `/api/admin/tasks/${task.id}/restore`;
+
+        await request(app.getHttpServer()).post(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .post(endpoint)
+            .auth(ownerToken, { type: 'bearer' })
+            .expect(403);
+        await request(app.getHttpServer())
+            .post(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(200, {
+                id: task.id,
+                title: task.title,
+                description: task.description,
+                owner: { name: owner.name, email: owner.email },
+                category: { name: category.name },
+                status: 'DONE',
+                priority: 'HIGH',
+                dueDate: '2026-12-15',
+            });
+        await request(app.getHttpServer())
+            .post(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+        const restored = await prisma.task.findUnique({ where: { id: task.id } });
+        expect(restored).toMatchObject({
+            deletedAt: null,
+            userId: owner.id,
+            categoryId: category.id,
+            status: 'DONE',
+        });
+        const [trash, active] = await Promise.all([
+            request(app.getHttpServer())
+                .get('/api/admin/tasks/trash')
+                .query({ search: marker })
+                .auth(adminToken, { type: 'bearer' })
+                .expect(200),
+            request(app.getHttpServer())
+                .get('/api/admin/tasks')
+                .query({ search: marker })
+                .auth(adminToken, { type: 'bearer' })
+                .expect(200),
+        ]);
+        expect(trash.body.data).toEqual([]);
+        expect(active.body.data).toEqual([expect.objectContaining({ id: task.id })]);
+    });
+
+    it('lets only administrators permanently delete tasks from trash', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser('Task owner', `owner-${marker}@example.com`);
+        const active = await prisma.task.create({
+            data: { title: `Active ${marker}`, userId: owner.id },
+        });
+        const trashed = await prisma.task.create({
+            data: { title: `Trashed ${marker}`, userId: owner.id, deletedAt: new Date() },
+        });
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const ownerToken = await jwt.signAsync({ userId: owner.id, email: owner.email });
+        const endpoint = `/api/admin/tasks/${trashed.id}/permanent`;
+
+        await request(app.getHttpServer()).delete(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .delete(endpoint)
+            .auth(ownerToken, { type: 'bearer' })
+            .expect(403);
+        await request(app.getHttpServer())
+            .delete(`/api/admin/tasks/${active.id}/permanent`)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+        expect(await prisma.task.findUnique({ where: { id: active.id } })).toMatchObject({
+            deletedAt: null,
+        });
+
+        await request(app.getHttpServer())
+            .delete(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(200, { id: trashed.id });
+        expect(await prisma.task.findUnique({ where: { id: trashed.id } })).toBeNull();
+        await request(app.getHttpServer())
+            .delete(endpoint)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+        await request(app.getHttpServer())
+            .post(`/api/admin/tasks/${trashed.id}/restore`)
+            .auth(adminToken, { type: 'bearer' })
+            .expect(404);
+        const trash = await request(app.getHttpServer())
+            .get('/api/admin/tasks/trash')
+            .query({ search: marker })
+            .auth(adminToken, { type: 'bearer' })
+            .expect(200);
+        expect(trash.body.data).toEqual([]);
+    });
+
+    it('documents the admin lists and task actions in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
         const trash = document.paths['/api/admin/tasks/trash']?.get;
         expect(trash?.security).toEqual([{ 'access-token': [] }]);
+        const restore = document.paths['/api/admin/tasks/{id}/restore']?.post;
+        expect(restore?.security).toEqual([{ 'access-token': [] }]);
+        expect(Object.keys(restore?.responses ?? {})).toEqual(['200', '400', '401', '403', '404']);
+        const permanent = document.paths['/api/admin/tasks/{id}/permanent']?.delete;
+        expect(permanent?.security).toEqual([{ 'access-token': [] }]);
+        expect(Object.keys(permanent?.responses ?? {})).toEqual([
+            '200',
+            '400',
+            '401',
+            '403',
+            '404',
+        ]);
         const operation = document.paths['/api/admin/users']?.get;
 
         expect(operation?.security).toEqual([{ 'access-token': [] }]);
