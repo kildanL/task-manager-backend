@@ -27,8 +27,13 @@ import { AdminGuard, type AdminRequest } from './admin.guard';
 import { AdminService } from './admin.service';
 import { AdminUserResponseDto, AdminUsersResponseDto } from './dto/admin-users-response.dto';
 import { FindAdminUsersQueryDto } from './dto/find-admin-users-query.dto';
-import { AdminTaskDetailsResponseDto, AdminTasksResponseDto } from './dto/admin-tasks-response.dto';
+import {
+    AdminTaskDetailsResponseDto,
+    AdminTasksResponseDto,
+    AdminTrashResponseDto,
+} from './dto/admin-tasks-response.dto';
 import { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
+import { FindAdminTrashQueryDto } from './dto/find-admin-trash-query.dto';
 import { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
 import { AdminDeletedRecordDto } from './dto/admin-deleted-record.dto';
 
@@ -82,6 +87,16 @@ export class AdminController {
     @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
     findTasks(@Query() query: FindAdminTasksQueryDto): Promise<AdminTasksResponseDto> {
         return this.adminService.findTasks(query);
+    }
+
+    @Get('tasks/trash')
+    @ApiOperation({ summary: 'Получить задачи из корзины' })
+    @ApiOkResponse({ type: AdminTrashResponseDto })
+    @ApiBadRequestResponse({ description: 'Некорректные параметры запроса' })
+    @ApiUnauthorizedResponse({ description: 'Требуется авторизация' })
+    @ApiForbiddenResponse({ description: 'Требуется роль ADMIN' })
+    findTrashTasks(@Query() query: FindAdminTrashQueryDto): Promise<AdminTrashResponseDto> {
+        return this.adminService.findTrashTasks(query);
     }
 
     @Get('tasks/:id')

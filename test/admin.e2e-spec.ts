@@ -352,8 +352,59 @@ describe('Admin (e2e)', () => {
         });
     });
 
+    it('lists only trashed tasks across users, sorted by deletion date', async () => {
+        const marker = randomUUID();
+        const admin = await createUser('Administrator', `admin-${marker}@example.com`, 'ADMIN');
+        const owner = await createUser('Task owner', `owner-${marker}@example.com`);
+        const older = await prisma.task.create({
+            data: {
+                title: `Older ${marker}`,
+                userId: admin.id,
+                deletedAt: new Date('2026-12-01T10:00:00.000Z'),
+            },
+        });
+        const deletedAt = new Date('2026-12-02T10:00:00.000Z');
+        const newer = await prisma.task.create({
+            data: { title: `Newer ${marker}`, userId: owner.id, deletedAt },
+        });
+        await prisma.task.create({ data: { title: `Active ${marker}`, userId: owner.id } });
+
+        const endpoint = '/api/admin/tasks/trash';
+        const adminToken = await jwt.signAsync({ userId: admin.id, email: admin.email });
+        const ownerToken = await jwt.signAsync({ userId: owner.id, email: owner.email });
+        await request(app.getHttpServer()).get(endpoint).expect(401);
+        await request(app.getHttpServer())
+            .get(endpoint)
+            .auth(ownerToken, { type: 'bearer' })
+            .expect(403);
+
+        const requestTrash = () =>
+            request(app.getHttpServer()).get(endpoint).auth(adminToken, { type: 'bearer' });
+        const firstPage = await requestTrash()
+            .query({ search: marker.toUpperCase(), limit: 1 })
+            .expect(200);
+        expect(firstPage.body).toEqual({
+            data: [
+                {
+                    id: newer.id,
+                    title: newer.title,
+                    owner: { name: owner.name, email: owner.email },
+                    deletedAt: deletedAt.toISOString(),
+                },
+            ],
+            meta: { total: 2, page: 1, limit: 1, totalPages: 2 },
+        });
+        const secondPage = await requestTrash()
+            .query({ search: marker, limit: 1, page: 2 })
+            .expect(200);
+        expect(secondPage.body.data).toEqual([expect.objectContaining({ id: older.id })]);
+        await requestTrash().query({ limit: 101 }).expect(400);
+    });
+
     it('documents the admin lists, task details, edits and deletions in Swagger', () => {
         const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+        const trash = document.paths['/api/admin/tasks/trash']?.get;
+        expect(trash?.security).toEqual([{ 'access-token': [] }]);
         const operation = document.paths['/api/admin/users']?.get;
 
         expect(operation?.security).toEqual([{ 'access-token': [] }]);

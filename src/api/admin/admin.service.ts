@@ -7,8 +7,10 @@ import type {
     AdminTaskDetailsResponseDto,
     AdminTaskResponseDto,
     AdminTasksResponseDto,
+    AdminTrashResponseDto,
 } from './dto/admin-tasks-response.dto';
 import type { FindAdminTasksQueryDto } from './dto/find-admin-tasks-query.dto';
+import type { FindAdminTrashQueryDto } from './dto/find-admin-trash-query.dto';
 import type { UpdateAdminTaskDto } from './dto/update-admin-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
 
@@ -16,13 +18,15 @@ function textFilter(value: string): Prisma.StringFilter {
     return { contains: value.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' };
 }
 
+const taskOwnerSelect = { select: { name: true, email: true } } satisfies Prisma.UserDefaultArgs;
+
 const taskSelect = {
     id: true,
     title: true,
     status: true,
     priority: true,
     dueDate: true,
-    user: { select: { name: true, email: true } },
+    user: taskOwnerSelect,
     category: { select: { name: true } },
 } satisfies Prisma.TaskSelect;
 
@@ -106,6 +110,32 @@ export class AdminService {
         ]);
 
         const data = tasks.map(toAdminTask);
+        return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    }
+
+    async findTrashTasks(query: FindAdminTrashQueryDto): Promise<AdminTrashResponseDto> {
+        const { page, limit, search } = query;
+        const where: Prisma.TaskWhereInput = {
+            deletedAt: { not: null },
+            title: search ? textFilter(search) : undefined,
+        };
+        const [tasks, total] = await this.prisma.$transaction([
+            this.prisma.task.findMany({
+                where,
+                select: { id: true, title: true, user: taskOwnerSelect, deletedAt: true },
+                orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.task.count({ where }),
+        ]);
+
+        const data = tasks.map(({ user, deletedAt, ...task }) => ({
+            ...task,
+            owner: user,
+            // Prisma keeps the field nullable in its type even after the non-null filter.
+            deletedAt: deletedAt as Date,
+        }));
         return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
     }
 

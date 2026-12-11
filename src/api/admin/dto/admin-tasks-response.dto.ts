@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 import { TaskPriority, TaskStatus } from '@prisma-generated/enums';
 import { AdminPaginationDto } from './admin-pagination.dto';
 
@@ -46,6 +46,23 @@ export class AdminTaskDetailsResponseDto extends AdminTaskResponseDto {
 export class AdminTasksResponseDto {
     @ApiProperty({ type: () => AdminTaskResponseDto, isArray: true })
     data: AdminTaskResponseDto[];
+
+    @ApiProperty({ type: () => AdminPaginationDto })
+    meta: AdminPaginationDto;
+}
+
+export class AdminTrashedTaskResponseDto extends PickType(AdminTaskResponseDto, [
+    'id',
+    'title',
+    'owner',
+] as const) {
+    @ApiProperty({ type: String, format: 'date-time' })
+    deletedAt: Date;
+}
+
+export class AdminTrashResponseDto {
+    @ApiProperty({ type: () => AdminTrashedTaskResponseDto, isArray: true })
+    data: AdminTrashedTaskResponseDto[];
 
     @ApiProperty({ type: () => AdminPaginationDto })
     meta: AdminPaginationDto;
