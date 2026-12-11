@@ -18,6 +18,7 @@ import { LoginDto } from './dto/login.dto';
 import { type AuthenticatedRequest } from './types/auth.type';
 import type { Response, Request } from 'express';
 import { ConfigService } from '@nestjs/config';
+import { getFrontendOrigins } from '../../common/config/frontend-origins';
 import {
     ApiBadRequestResponse,
     ApiBearerAuth,
@@ -141,9 +142,8 @@ export class AuthController {
         description: 'Недопустимый Origin',
     })
     async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
-        const allowedOrigin = this.config.getOrThrow<string>('FRONTEND_ORIGIN');
-
-        if (request.get('origin') !== allowedOrigin) {
+        const origin = request.get('origin');
+        if (!origin || !getFrontendOrigins(this.config).includes(origin)) {
             throw new ForbiddenException('Invalid request origin');
         }
 
@@ -185,9 +185,8 @@ export class AuthController {
         @Req() request: Request,
         @Res({ passthrough: true }) response: Response,
     ): Promise<void> {
-        const allowedOrigin = this.config.getOrThrow<string>('FRONTEND_ORIGIN');
-
-        if (request.get('origin') !== allowedOrigin) {
+        const origin = request.get('origin');
+        if (!origin || !getFrontendOrigins(this.config).includes(origin)) {
             throw new ForbiddenException('Invalid request origin');
         }
 

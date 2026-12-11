@@ -8,6 +8,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CategoriesModule } from './api/categories/categories.module';
 import { TasksModule } from './api/tasks/tasks.module';
+import { AdminModule } from './api/admin/admin.module';
 
 @Module({
     imports: [
@@ -17,6 +18,7 @@ import { TasksModule } from './api/tasks/tasks.module';
         AuthModule,
         CategoriesModule,
         TasksModule,
+        AdminModule,
     ],
     controllers: [AppController],
     providers: [
