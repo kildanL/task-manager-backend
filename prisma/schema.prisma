@@ -68,6 +68,7 @@ model Task {
     title       String
     description String?
     status      TaskStatus   @default(TODO)
+    position    Int          @default(0)
     priority    TaskPriority @default(MEDIUM)
     dueDate     DateTime?    @db.Date
     userId      String

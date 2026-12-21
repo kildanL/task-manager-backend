@@ -38,11 +38,11 @@ export class FindTasksQueryDto {
     categoryId?: string;
 
     @ApiPropertyOptional({
-        enum: ['createdAt', 'dueDate'],
+        enum: ['createdAt', 'dueDate', 'position'],
         default: 'createdAt',
     })
-    @IsIn(['createdAt', 'dueDate'])
-    sortBy: 'createdAt' | 'dueDate' = 'createdAt';
+    @IsIn(['createdAt', 'dueDate', 'position'])
+    sortBy: 'createdAt' | 'dueDate' | 'position' = 'createdAt';
 
     @ApiPropertyOptional({
         enum: ['asc', 'desc'],

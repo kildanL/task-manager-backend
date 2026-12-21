@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { MoveTaskDto } from './dto/move-task.dto';
 import { PrismaService } from '@prisma';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { formatDateOnly } from '@utils/format-date-only';
@@ -30,6 +31,7 @@ export class TasksService {
         }
 
         const task = await this.prisma.task.create({
+            omit: { position: true },
             data: {
                 title: dto.title,
                 description: dto.description ?? null,
@@ -44,6 +46,36 @@ export class TasksService {
             ...task,
             dueDate: formatDateOnly(task.dueDate),
         };
+    }
+
+    async move(userId: string, id: string, { status, beforeId }: MoveTaskDto) {
+        await this.prisma.$transaction(async (tx) => {
+            // Serialize reorders for this board, including moves into an empty column.
+            await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+            const rows = await tx.$queryRaw<{ id: string }[]>`
+                SELECT id FROM "Task"
+                WHERE "userId" = ${userId} AND "deletedAt" IS NULL
+                  AND (id = ${id} OR status = ${status}::"TaskStatus")
+                ORDER BY position, "createdAt" DESC, id DESC
+                FOR UPDATE
+            `;
+            if (!rows.some((row) => row.id === id)) {
+                throw new NotFoundException('Task not found');
+            }
+            const ids = rows.map((row) => row.id).filter((key) => key !== id);
+            const index = beforeId === null ? ids.length : ids.indexOf(beforeId);
+            if (index < 0) throw new ConflictException('Task order changed');
+            ids.splice(index, 0, id);
+
+            await tx.$executeRaw`
+                UPDATE "Task" AS task
+                SET position = ordered.rank::int, status = ${status}::"TaskStatus",
+                    "updatedAt" = CASE WHEN task.id = ${id} THEN NOW() ELSE task."updatedAt" END
+                FROM unnest(${ids}::text[]) WITH ORDINALITY AS ordered(id, rank)
+                WHERE task.id = ordered.id AND task."userId" = ${userId}
+                  AND (task.id = ${id} OR task.position <> ordered.rank)
+            `;
+        });
     }
 
     async update(userId: string, id: string, dto: UpdateTaskDto) {
@@ -62,6 +94,7 @@ export class TasksService {
 
         try {
             const task = await this.prisma.task.update({
+                omit: { position: true },
                 where: {
                     id,
                     userId,
@@ -91,6 +124,7 @@ export class TasksService {
 
     async findOne(userId: string, id: string) {
         const task = await this.prisma.task.findFirst({
+            omit: { position: true },
             where: {
                 id,
                 userId,
@@ -128,6 +162,7 @@ export class TasksService {
     async restore(userId: string, id: string) {
         try {
             const task = await this.prisma.task.update({
+                omit: { position: true },
                 where: {
                     id,
                     userId,
@@ -176,21 +211,19 @@ export class TasksService {
             ],
         };
 
-        const orderBy: Prisma.TaskOrderByWithRelationInput[] =
-            query.sortBy === 'dueDate'
-                ? [
-                      {
-                          dueDate: {
-                              sort: query.order,
-                              nulls: 'last',
-                          },
-                      },
-                      { id: query.order },
-                  ]
-                : [{ createdAt: query.order }, { id: query.order }];
+        let orderBy: Prisma.TaskOrderByWithRelationInput[] = [
+            { createdAt: query.order },
+            { id: query.order },
+        ];
+        if (query.sortBy === 'dueDate') {
+            orderBy = [{ dueDate: { sort: query.order, nulls: 'last' } }, { id: query.order }];
+        } else if (query.sortBy === 'position') {
+            orderBy = [{ position: query.order }, { createdAt: 'desc' }, { id: 'desc' }];
+        }
 
         const [tasks, total] = await this.prisma.$transaction([
             this.prisma.task.findMany({
+                omit: { position: true },
                 where,
                 orderBy,
                 skip: (page - 1) * limit,

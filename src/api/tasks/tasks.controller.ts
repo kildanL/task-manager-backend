@@ -28,6 +28,7 @@ import {
 import { JwtAuthGuard } from '@guard';
 import type { AuthenticatedRequest } from '../auth/types/auth.type';
 import { CreateTaskDto } from './dto/create-task.dto';
+import { MoveTaskDto } from './dto/move-task.dto';
 import { TasksService } from './tasks.service';
 import { TaskResponseDto } from './dto/task-response.dto';
 import { FindTasksQueryDto } from './dto/find-tasks-query.dto';
@@ -53,6 +54,19 @@ export class TasksController {
     @ApiNotFoundResponse({ description: 'Категория не найдена' })
     create(@Req() request: AuthenticatedRequest, @Body() dto: CreateTaskDto) {
         return this.tasksService.create(request.user.userId, dto);
+    }
+
+    @Patch(':id/move')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Изменить статус и позицию задачи на доске' })
+    @ApiNoContentResponse({ description: 'Задача перемещена' })
+    @ApiNotFoundResponse({ description: 'Задача не найдена' })
+    move(
+        @Req() request: AuthenticatedRequest,
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() dto: MoveTaskDto,
+    ) {
+        return this.tasksService.move(request.user.userId, id, dto);
     }
 
     @Patch(':id')

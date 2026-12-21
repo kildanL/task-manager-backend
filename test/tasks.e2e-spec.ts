@@ -81,6 +81,32 @@ describe('Tasks (e2e)', () => {
         }
     });
 
+    it('persists board order, rejects stale destinations and isolates users', async () => {
+        const other = await createUser();
+        const first = await prisma.task.create({ data: { userId, title: 'First' } });
+        const second = await prisma.task.create({ data: { userId, title: 'Second' } });
+        const foreign = await prisma.task.create({ data: { userId: other.id, title: 'Other' } });
+        const move = (id: string, status: string, beforeId: string | null) =>
+            request(app.getHttpServer())
+                .patch(`/api/tasks/${id}/move`)
+                .auth(accessToken, { type: 'bearer' })
+                .send({ status, beforeId });
+
+        await move(foreign.id, 'DONE', null).expect(404);
+        await move(first.id, 'DONE', null).expect(204);
+        await move(second.id, 'DONE', first.id).expect(204);
+        await move(first.id, 'DONE', second.id).expect(204);
+        await move(second.id, 'TODO', foreign.id).expect(409);
+        const response = await request(app.getHttpServer())
+            .get('/api/tasks?sortBy=position&order=asc&status=DONE')
+            .auth(accessToken, { type: 'bearer' })
+            .expect(200);
+        expect(response.body.data.map((task: { id: string }) => task.id)).toEqual([
+            first.id,
+            second.id,
+        ]);
+    });
+
     it('creates a task with a trimmed title and default values', async () => {
         const response = await request(app.getHttpServer())
             .post('/api/tasks')
